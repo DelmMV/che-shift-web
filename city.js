@@ -1,4 +1,4 @@
-import { cafe, borders, delivery, esc, markerTime, stages, isActive } from "./orders.js?v=9465b2906f5878b1";
+import { cafe, borders, delivery, esc, markerTime, stages, isActive } from "./orders.js?v=e8a72b58c4e69d5c";
 
 export const layers = [
   ["Обычная", "none"],
@@ -44,6 +44,10 @@ function courierBadge(person) {
   return `<span class="assigned" aria-hidden="true" style="background:${fill};color:${ink}">${esc(person.initials)}</span>`;
 }
 
+function orderAction(group) {
+  return group.length > 1 ? "cluster:" + group.map((o) => o.id).join(",") : "order:" + group[0].id;
+}
+
 function pin(group, view, index = 0) {
   const order = group[index];
   const trip = view.route?.leg;
@@ -73,10 +77,9 @@ function pin(group, view, index = 0) {
     (deadline ? " · " + deadline : "") +
     (courier ? " · Курьер " + esc(courier.name) : "") +
     (stack ? " · Заказ " + position : "");
-  const action = stack ? "cluster:" + group.map((o) => o.id).join(",") : "order:" + order.id;
   return (
     '<button class="pin ' +
-    (view.selected === order ? "picked " : view.selected ? "mutedOrder " : "") +
+    (view.focusOrders?.includes(order) ? "picked " : view.focusOrders ? "mutedOrder " : "") +
     (stack ? "cluster" : "") +
     '" style="--t:' +
     color +
@@ -86,7 +89,7 @@ function pin(group, view, index = 0) {
     '" aria-label="' +
     title +
     '" data-do="' +
-    action +
+    orderAction(group) +
     '" data-index="' +
     index +
     '">' +
@@ -206,10 +209,10 @@ export function createCity(el, close) {
     )
       return;
     for (const stack of stacks) {
-      if (stack.orders[stack.index] === view.selected) continue;
+      if (stack.cycleCount === 1 || stack.orders[stack.index] === view.selected) continue;
       const button = stack.element.querySelector("button");
       if (button.matches(":focus, :active") || (hover.matches && button.matches(":hover"))) continue;
-      stack.index = (stack.index + 1) % stack.orders.length;
+      stack.index = (stack.index + 1) % stack.cycleCount;
       stack.element.innerHTML = pin(stack.orders, view, stack.index);
     }
   }, 5000);
@@ -222,7 +225,7 @@ export function createCity(el, close) {
   }
   function paint() {
     if (!view || !el.clientWidth) return;
-    const { list, drivers, route, selected, paths } = view;
+    const { list, drivers, route, selected, paths, focusOrders } = view;
     const focus = el.contains(document.activeElement) ? document.activeElement.dataset.do : null;
     const previous = new Map(stacks.map((stack) => [stack.key, stack.orders[stack.index].id]));
     stacks = [];
@@ -241,13 +244,18 @@ export function createCity(el, close) {
     const groups = [];
     // A selection from courier history can fall outside the active map filters.
     const orders = selected && !list.includes(selected) ? [...list, selected] : list;
-    const sorted = orders
-      .filter((o) => o.point)
-      .sort((a, b) => (a.left ?? Infinity) - (b.left ?? Infinity) || a.s - b.s);
-    for (const o of sorted) {
+    const sorted = [...orders].sort((a, b) => (a.left ?? Infinity) - (b.left ?? Infinity) || a.s - b.s);
+    // Place route stops first so nearby orders can join a stack without displacing a stop.
+    const courierView = route && !selected;
+    const markers = courierView ? new Set([...focusOrders, ...sorted]) : sorted;
+    for (const o of markers) {
+      if (!o.point) continue;
       const xy = map.latLngToContainerPoint(o.point);
-      const group = groups.find((g) => Math.abs(g.xy.x - xy.x) < 153 && Math.abs(g.xy.y - xy.y) < 64);
-      if (group && route && !selected && Math.hypot(group.xy.x - xy.x, group.xy.y - xy.y) > 34) {
+      const overlaps = (g) => Math.abs(g.xy.x - xy.x) < 153 && Math.abs(g.xy.y - xy.y) < 64;
+      const group = courierView
+        ? groups.filter(overlaps).sort((a, b) => xy.distanceTo(a.xy) - xy.distanceTo(b.xy))[0]
+        : groups.find(overlaps);
+      if (group && courierView && focusOrders.includes(o) && xy.distanceTo(group.xy) > 34) {
         // Labels extend upwards. Compact the lower stop so its label cannot cover the one above.
         if (group.xy.y > xy.y) group.small = true;
         groups.push({ xy, orders: [o], small: group.xy.y <= xy.y });
@@ -256,37 +264,43 @@ export function createCity(el, close) {
     }
     for (const group of groups) {
       const selectedIndex = group.orders.indexOf(selected);
-      const picked = selectedIndex >= 0;
-      const o = picked ? selected : group.orders[0];
-      if (picked) group.xy = map.latLngToContainerPoint(o.point);
+      const o = selectedIndex >= 0 ? selected : group.orders[0];
+      const picked = focusOrders?.includes(o);
+      if (selectedIndex >= 0) group.xy = map.latLngToContainerPoint(o.point);
       // Leave space for a courier at the door without moving the courier marker.
       group.lift =
         !group.small &&
         couriers.some((c) => Math.abs(c.xy.x - group.xy.x) < 88 && Math.abs(c.xy.y - group.xy.y) < 12);
-      if (group.small && group.orders.length === 1) {
+      if (group.small) {
         const index = route.leg.indexOf(o) + 1;
         const courier = assignedCourier(o, view.people);
+        const extra = group.orders.length - 1;
         const layer = marker(
           o.point,
-          '<button class="pin smallpin" data-do="order:' +
-            o.id +
+          '<button class="pin smallpin picked" data-do="' +
+            orderAction(group.orders) +
             '" style="--t:' +
             route.color +
             '" aria-label="' +
             esc(o.address) +
             (courier ? " · Курьер " + esc(courier.name) : "") +
+            (extra ? " · Ещё заказов рядом " + extra : "") +
             '">' +
             courierBadge(courier) +
             index +
+            (extra ? '<span class="extraStops">+' + extra + "</span>" : "") +
             "</button>",
-          1400,
+          3000,
         );
         if (couriers.some((c) => c.xy.distanceTo(group.xy) < 32)) layer.getElement().classList.add("lift");
       } else {
         const key = group.orders.map((o) => o.id).join(",");
-        const index = picked
-          ? selectedIndex
-          : Math.max(0, group.orders.findIndex((o) => o.id === previous.get(key)));
+        // Keep the entire stack browsable, but only cycle through the selected courier's stops.
+        const cycleCount = courierView && picked
+          ? group.orders.filter((order) => focusOrders.includes(order)).length
+          : group.orders.length;
+        const lastIndex = group.orders.findIndex((order) => order.id === previous.get(key));
+        const index = selectedIndex >= 0 ? selectedIndex : Math.max(0, lastIndex) % cycleCount;
         const layer = marker(
           o.point,
           pin(group.orders, view, index),
@@ -294,7 +308,7 @@ export function createCity(el, close) {
         );
         if (group.lift) layer.getElement().classList.add("lift");
         if (group.orders.length > 1)
-          stacks.push({ key, orders: group.orders, index, element: layer.getElement() });
+          stacks.push({ key, orders: group.orders, index, cycleCount, element: layer.getElement() });
       }
     }
     marker(
@@ -304,7 +318,7 @@ export function createCity(el, close) {
     );
     // Reserve room for order pins and the restaurant before placing names.
     const occupied = groups.map((g) => {
-      if (g.small && g.orders.length === 1) return { x: g.xy.x, y: g.xy.y, w: 19, h: 19 };
+      if (g.small) return { x: g.xy.x, y: g.xy.y, w: g.orders.length > 1 ? 32 : 19, h: 19 };
       const extra = stackDepth(g.orders.length) / 2;
       return { x: g.xy.x, y: g.xy.y - (g.lift ? 44 : 30) - extra, w: 76, h: 31 + extra };
     });
@@ -360,8 +374,9 @@ export function createCity(el, close) {
     const sheet = el.closest(".geo").querySelector(".sheet").offsetHeight;
     const bottom = Math.min(h * 0.7, sheet + 38);
     // Reserve room below the filter for the badge, pin and colored edges.
-    const top = !view.selected && (view.list.length > 1 || view.list[0]?.s === delivery)
-      ? Math.max(25, Math.min(134 + stackDepth(view.list.length), (h - bottom) * 0.78))
+    const fitOrders = view.focusOrders ?? view.list;
+    const top = !view.selected && (fitOrders.length > 1 || fitOrders[0]?.s === delivery)
+      ? Math.max(25, Math.min(134 + stackDepth(fitOrders.length), (h - bottom) * 0.78))
       : Math.max(25, Math.min(view.paths.length ? 86 : 124, (h - bottom) * 0.49));
     const side = Math.min(88, w * 0.24);
     map.fitBounds(L.latLngBounds(points), {
@@ -400,8 +415,9 @@ export function createCity(el, close) {
   return {
     render(model, refit) {
       const hasRoads = !!view?.paths.length;
-      view = model;
-      const fitOrders = model.selected ? [model.selected] : model.list;
+      const focusOrders = model.selected ? [model.selected] : model.route?.leg.filter(isActive);
+      view = { ...model, focusOrders };
+      const fitOrders = focusOrders ?? model.list;
       points = [...fitOrders.map((o) => o.point).filter(Boolean), ...model.drivers.map((p) => p.car)];
       for (const path of model.paths) points.push(...path);
       if (!model.selected || !points.length) points.push(cafe);

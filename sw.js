@@ -1,15 +1,15 @@
 // Cache only the public shell. Never persist shift data, authentication or map tiles.
 const prefix = "che-shell-" + self.registration.scope + "-";
-const version = prefix + "9465b2906f5878b1";
+const version = prefix + "e8a72b58c4e69d5c";
 const shell = [
   "./",
-  "./app.js?v=9465b2906f5878b1",
-  "./icons.js?v=9465b2906f5878b1",
-  "./shift.js?v=9465b2906f5878b1",
-  "./orders.js?v=9465b2906f5878b1",
-  "./city.js?v=9465b2906f5878b1",
-  "./style.css?v=9465b2906f5878b1",
-  "./shift.css?v=9465b2906f5878b1",
+  "./app.js?v=e8a72b58c4e69d5c",
+  "./icons.js?v=e8a72b58c4e69d5c",
+  "./shift.js?v=e8a72b58c4e69d5c",
+  "./orders.js?v=e8a72b58c4e69d5c",
+  "./city.js?v=e8a72b58c4e69d5c",
+  "./style.css?v=e8a72b58c4e69d5c",
+  "./shift.css?v=e8a72b58c4e69d5c",
   "./vendor/leaflet.js",
   "./vendor/leaflet.css",
   "./che.png",

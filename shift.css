@@ -986,6 +986,16 @@
 #che-returns .pin.smallpin:after {
   display: none;
 }
+#che-returns .smallpin .extraStops {
+  position: absolute;
+  left: 100%;
+  bottom: -3px;
+  padding: 2px 4px;
+  border-radius: 10px;
+  background: #343943;
+  color: #fff;
+  font-size: 11px;
+}
 #che-returns .pin.cluster {
   width: 146px;
   padding: 6px 8px;

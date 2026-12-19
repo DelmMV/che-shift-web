@@ -1,4 +1,4 @@
-import { createShift } from "./shift.js?v=9465b2906f5878b1";
+import { createShift } from "./shift.js?v=e8a72b58c4e69d5c";
 const byId = (id) => document.getElementById(id);
 const form = byId("login"),
   pass = byId("pass"),
