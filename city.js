@@ -1,4 +1,4 @@
-import { cafe, borders, delivery, esc, stages, isActive } from "./orders.js?v=a8ab143d02115d24";
+import { cafe, borders, delivery, esc, stages, isActive } from "./orders.js?v=5f8dd6341a58cf0c";
 
 export const layers = [
   ["Обычная", "none"],
@@ -190,6 +190,7 @@ export function createCity(el, close) {
   let frame = 0,
     view,
     needsFit = true,
+    manualView = false,
     points = [cafe],
     lastSize = "";
   let stacks = [];
@@ -364,6 +365,7 @@ export function createCity(el, close) {
       paddingBottomRight: [side + 16, bottom],
     });
     needsFit = false;
+    manualView = false;
   }
   function layout() {
     cancelAnimationFrame(frame);
@@ -372,9 +374,9 @@ export function createCity(el, close) {
       const size = el.clientWidth + "x" + el.clientHeight;
       el.parentNode.style.setProperty("--sheet-height", sheet.offsetHeight + "px");
       if (lastSize !== size) {
-        map.invalidateSize({ pan: false });
+        map.invalidateSize({ pan: manualView, debounceMoveend: true });
         lastSize = size;
-        needsFit = true;
+        needsFit ||= !manualView;
       }
       if (needsFit) fit();
       paint();
@@ -384,6 +386,7 @@ export function createCity(el, close) {
   const sheet = el.closest(".geo").querySelector(".sheet");
   observer.observe(el);
   observer.observe(sheet);
+  map.on("dragstart zoomstart", () => { manualView = true; });
   map.on("moveend", paint);
   map.on("click", (e) => {
     if (!e.originalEvent.target.closest("button")) close();

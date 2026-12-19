@@ -1,5 +1,5 @@
-import { ic } from "./icons.js?v=a8ab143d02115d24";
-import { createCity, layers } from "./city.js?v=a8ab143d02115d24";
+import { ic } from "./icons.js?v=5f8dd6341a58cf0c";
+import { createCity, layers } from "./city.js?v=5f8dd6341a58cf0c";
 import {
   activeMask,
   cafe,
@@ -18,7 +18,7 @@ import {
   time,
   visible,
   word,
-} from "./orders.js?v=a8ab143d02115d24";
+} from "./orders.js?v=5f8dd6341a58cf0c";
 
 const palette = [
   ["#006c54", "#83e4c4"],
@@ -268,6 +268,75 @@ function drawAxis(axis, people, state, now) {
   }
   axis.innerHTML = html;
 }
+
+function setupSplitter(layout) {
+  const handle = layout.querySelector(".splitter");
+  const key = "che-shift-web:map-ratio";
+  const controller = new AbortController();
+  const options = { signal: controller.signal };
+  let ratio = null, drag = null;
+  try {
+    const saved = Number(localStorage.getItem(key));
+    if (saved > 0 && saved < 1) ratio = saved;
+  } catch {}
+
+  function resize(requested) {
+    if (!handle.offsetWidth) return;
+    const width = layout.clientWidth - handle.offsetWidth;
+    const min = Math.min(320, Math.floor(width / 2));
+    const max = Math.max(min, width - 340);
+    const defaultFleet = Math.max(350, Math.min(480, width * 0.41), width * 0.3);
+    const desired = requested ?? (ratio === null ? width - defaultFleet : width * ratio);
+    const map = Math.round(Math.max(min, Math.min(max, desired)));
+    layout.style.setProperty("--fleet-width", width - map + "px");
+    handle.setAttribute("aria-valuemin", min);
+    handle.setAttribute("aria-valuemax", max);
+    handle.setAttribute("aria-valuenow", map);
+    handle.setAttribute("aria-valuetext", `Карта ${map} пикс., курьеры ${width - map} пикс.`);
+    return map / width;
+  }
+  function save(next) {
+    if (next === undefined) return;
+    ratio = next;
+    try {
+      if (ratio === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, String(ratio));
+    } catch {}
+  }
+  function reset() {
+    save(null);
+    resize();
+  }
+  handle.addEventListener("pointerdown", (event) => {
+    if (!event.isPrimary || event.button !== 0 || drag) return;
+    handle.setPointerCapture(event.pointerId);
+    drag = { id: event.pointerId, x: event.clientX, width: handle.offsetLeft };
+  }, options);
+  handle.addEventListener("pointermove", (event) => {
+    if (drag?.id === event.pointerId) resize(drag.width + event.clientX - drag.x);
+  }, options);
+  handle.addEventListener("pointerup", (event) => {
+    if (drag?.id !== event.pointerId) return;
+    if (event.clientX !== drag.x) save(resize(drag.width + event.clientX - drag.x));
+    drag = null;
+  }, options);
+  handle.addEventListener("lostpointercapture", () => {
+    drag = null;
+    resize();
+  }, options);
+  handle.addEventListener("dblclick", reset, options);
+  handle.addEventListener("keydown", (event) => {
+    const current = handle.offsetLeft;
+    const widths = { ArrowLeft: current - 24, ArrowRight: current + 24, Home: 0, End: Infinity };
+    if (event.key === "Enter") reset();
+    else if (Object.hasOwn(widths, event.key)) save(resize(widths[event.key]));
+    else return;
+    event.preventDefault();
+  }, options);
+  resize();
+  return { resize, destroy: () => controller.abort() };
+}
+
 export function createShift(root, logout, refresh) {
   const get = (selector) => root.querySelector(selector);
   const fleet = get(".fleet"),
@@ -288,6 +357,7 @@ export function createShift(root, logout, refresh) {
       ? s.cluster.map((id) => model.orders.find((o) => o.id === id && isActive(o))).filter(Boolean)
       : list;
   const close = () => Object.assign(s, { sheet: "", who: null, selected: 0, cluster: [], nearby: [] });
+  const splitter = setupSplitter(get(".layout"));
   const city = createCity(get("#city"), () => {
     if (s.sheet) run("close");
   });
@@ -881,6 +951,7 @@ export function createShift(root, logout, refresh) {
     if (s.selected) s.who = current().courierId;
   }
   const resize = new ResizeObserver(() => {
+    splitter.resize();
     const axis = get(".axis");
     if (axis && model) drawAxis(axis, model.people, s, model.now);
   });
@@ -921,6 +992,7 @@ export function createShift(root, logout, refresh) {
     destroy() {
       dialog.close();
       resize.disconnect();
+      splitter.destroy();
       city.destroy();
       root.onclick = null;
       for (const field of [".fleet", ".overview", ".sheet", ".nav", "dialog"])

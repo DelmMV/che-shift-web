@@ -14,10 +14,10 @@
     <meta name="theme-color" content="#1e2025" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#fcfbf3" media="(prefers-color-scheme: light)" />
     <link rel="stylesheet" href="./vendor/leaflet.css" />
-    <link rel="stylesheet" href="./style.css?v=a8ab143d02115d24" />
-    <link rel="stylesheet" href="./shift.css?v=a8ab143d02115d24" />
+    <link rel="stylesheet" href="./style.css?v=5f8dd6341a58cf0c" />
+    <link rel="stylesheet" href="./shift.css?v=5f8dd6341a58cf0c" />
     <script src="./vendor/leaflet.js" defer></script>
-    <script type="module" src="./app.js?v=a8ab143d02115d24"></script>
+    <script type="module" src="./app.js?v=5f8dd6341a58cf0c"></script>
   </head>
   <body>
     <main id="welcome">
@@ -78,7 +78,7 @@
         <div id="warning" role="status" hidden></div>
         <section class="overview" aria-label="Возвращение курьеров"></section>
         <div class="layout" data-mode="map">
-          <section class="screen geo" aria-label="Карта заказов">
+          <section class="screen geo" id="order-map" aria-label="Карта заказов">
             <div class="map">
               <div id="city" aria-label="Карта Санкт-Петербурга"></div>
               <div class="tools"></div>
@@ -97,6 +97,20 @@
             </div>
             <section class="sheet" aria-label="Заказы"></section>
           </section>
+          <div
+            class="splitter"
+            role="separator"
+            tabindex="0"
+            aria-orientation="vertical"
+            aria-controls="order-map"
+            aria-label="Ширина карты"
+            title="Потяните или используйте стрелки. Двойной щелчок или Enter вернёт исходную ширину."
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none"
+              stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m5 5-3 3 3 3m6-6 3 3-3 3" />
+            </svg>
+          </div>
           <section class="screen fleet" aria-label="Курьеры смены"></section>
         </div>
         <nav class="nav" aria-label="Разделы"></nav>
