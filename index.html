@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="che-api" content="https://che-188-243-88-61.sslip.io" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://che-188-243-88-61.sslip.io; img-src 'self' data: https://tile.openstreetmap.org; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'" />
+    <title>CHE · Смена</title>
+    <link rel="icon" href="./che.png" />
+    <link rel="apple-touch-icon" href="./che.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="theme-color" content="#1e2025" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#fcfbf3" media="(prefers-color-scheme: light)" />
+    <link rel="stylesheet" href="./vendor/leaflet.css" />
+    <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./shift.css" />
+    <script src="./vendor/leaflet.js" defer></script>
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <main id="welcome">
+      <header>
+        <img src="./che.png" width="48" height="48" alt="CHE" />
+        <div><strong>Чабрец</strong><small>Тихорецкий пр-т, 43</small></div>
+      </header>
+      <form hidden id="login">
+        <svg
+          class="route"
+          viewBox="0 0 336 100"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
+          <g opacity=".18" stroke-width="1.5">
+            <path
+              d="M0 22h45l83 78M0 70h56l68-70M60 100l77-80h65l35 34 52-54M179 100l67-65 70 65M269 100l67-67M0 82h336M165 0v100M304 0v100"
+            />
+          </g>
+          <path
+            d="M16 70h40l49-50h96l36 34h67"
+            stroke-linejoin="round"
+            stroke-dasharray="4 5"
+            stroke-linecap="round"
+          />
+          <circle cx="16" cy="70" r="6" fill="currentColor" />
+          <circle cx="165" cy="20" r="5" fill="currentColor" />
+          <path d="M304 56c-3-4-15-17-15-26a15 15 0 0 1 30 0c0 9-12 22-15 26Z" fill="currentColor" />
+          <circle cx="304" cy="30" r="5" class="cutout" />
+        </svg>
+        <h1>Вход в смену</h1>
+        <label for="user">Логин</label>
+        <input
+          id="user"
+          autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
+          required
+          maxlength="64"
+        />
+        <label for="pass">Пароль</label>
+        <div class="field">
+          <input id="pass" type="password" autocomplete="current-password" maxlength="128" required /><button
+            type="button"
+            id="show"
+          >
+            Показать
+          </button>
+        </div>
+        <button class="submit" type="submit">Войти</button>
+      </form>
+      <p id="message" role="status">Проверяем вход…</p>
+      <button id="retry" hidden>Повторить</button>
+    </main>
+    <main id="che-returns" hidden aria-label="Смена CHE">
+      <div class="shell">
+        <header class="bar">
+          <button type="button" data-do="home" aria-label="Показать ресторан на карте">
+            <img src="./che.png" alt="CHE" />
+          </button>
+          <div class="sp">
+            <div class="row"><strong>Чабрец</strong><span class="stamp">PWA</span></div>
+            <div class="small">Тихорецкий пр-т, 43</div>
+          </div>
+          <button class="updated" data-do="account" aria-label="Обновление данных и выход"></button>
+        </header>
+        <div id="warning" role="status" hidden></div>
+        <section class="overview" aria-label="Возвращение курьеров"></section>
+        <div class="layout" data-mode="map">
+          <section class="screen geo" aria-label="Карта заказов">
+            <div class="map">
+              <div id="city" aria-label="Карта Санкт-Петербурга"></div>
+              <div class="tools"></div>
+              <div class="zoom"></div>
+              <button type="button" class="mapInfo" data-do="sources" aria-label="О карте и маршрутах">
+                <svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <circle cx="12" cy="12" r="11.5" fill="#17191e" stroke="#fff" />
+                  <circle cx="12" cy="12" r="8" stroke="#fff" stroke-width="1.6" />
+                  <path d="M12 11v5M12 8v.1" stroke="#fff" stroke-width="2.2" stroke-linecap="round" />
+                </svg>
+              </button>
+              <div class="tileError" role="status" hidden>
+                Карта недоступна. <button data-do="reload">Повторить</button>
+              </div>
+            </div>
+            <section class="sheet" aria-label="Заказы"></section>
+          </section>
+          <section class="screen fleet" aria-label="Курьеры смены"></section>
+        </div>
+        <nav class="nav" aria-label="Разделы"></nav>
+      </div>
+      <dialog aria-labelledby="modalTitle"></dialog>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,368 @@
+import { cafe, borders, esc, stages, isActive } from "./orders.js";
+
+export const layers = [
+  ["Обычная", "none"],
+  ["Мягкая", "saturate(.64) brightness(1.03)"],
+  ["Яркие дороги", "saturate(1.7) contrast(1.06)"],
+  ["Монохромная", "grayscale(.93) brightness(1.03)"],
+  ["Тёмная", "invert(1) hue-rotate(180deg) saturate(.48) brightness(.83) contrast(.79)"],
+  ["Ночная", "invert(1) hue-rotate(170deg) saturate(1.35) contrast(.74)"],
+];
+
+function pin(group, selected, trip, index = 0) {
+  const order = group[index];
+  const stack = group.length > 1;
+  const color = order.left < 0 ? "#ff8b93" : (borders[order.s] ?? "#b5bbc5");
+  const sequence = trip?.findIndex((o) => o.id === order.id);
+  const number = sequence >= 0 && trip.length > 1 ? '<span class="stop">' + (sequence + 1) + "</span>" : "";
+  const [street, ...house] = order.short.split(", ");
+  const label = "<span>" + esc(street) + "</span>" + (house.length ? ", " + esc(house.join(", ")) : "");
+  const deadline = order.left == null ? "" : order.left + "м";
+  const info =
+    '<span class="info">' +
+    order.id +
+    " <i>×" +
+    (order.factor ?? "?") +
+    '</i><em class="' +
+    (order.left < 0 ? "late" : "") +
+    '">' +
+    deadline +
+    "</em></span>";
+  const position = index + 1 + "/" + group.length;
+  const badge = stack ? '<span class="stack">' + position + "</span>" : number;
+  const title =
+    esc(order.address) +
+    (isActive(order) ? " · " + stages[order.s] : "") +
+    (stack ? " · Заказ " + position : "");
+  const action = stack ? "cluster:" + group.map((o) => o.id).join(",") : "order:" + order.id;
+  return (
+    '<button class="pin ' +
+    (selected ? "picked " : "") +
+    (stack ? "cluster" : "") +
+    '" style="--t:' +
+    color +
+    ";--who:" +
+    color +
+    '" aria-label="' +
+    title +
+    '" data-do="' +
+    action +
+    '" data-index="' +
+    index +
+    '">' +
+    badge +
+    "<b>" +
+    label +
+    "</b>" +
+    info +
+    "</button>"
+  );
+}
+
+// Match CourierMapLayer.kt using the pseudonymous ID from the shift API.
+export function courierPaint(id) {
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) hash = (Math.imul(31, hash) + id.charCodeAt(i)) >>> 0;
+  const hue = (hash * 137) % 360;
+  // Android HSV(hue, .8, .9) and the same foreground contrast threshold.
+  const channels = [0, 4, 2].map((n) => {
+    const k = (n + hue / 60) % 6;
+    return Math.round(255 * (0.9 - 0.72 * Math.max(0, Math.min(k, 4 - k, 1))));
+  });
+  const [r, g, b] = channels.map((value) => ((value / 255 + 0.055) / 1.055) ** 2.4);
+  return {
+    fill: "rgb(" + channels.join(",") + ")",
+    ink: 0.2126 * r + 0.7152 * g + 0.0722 * b <= 0.18 ? "white" : "#141a24",
+  };
+}
+
+function courierMarker(p, showName) {
+  const { fill, ink } = courierPaint(p.id);
+  const symbol = Number.isFinite(p.bearing)
+    ? '<path transform="rotate(' + p.bearing + ' 14 14)" d="M14 6.7 20.1 19.6 14 16.9 7.9 19.6Z"/>'
+    : '<circle cx="14" cy="14" r="3.3"/>';
+  return (
+    '<button class="courierPin" data-do="route:' +
+    p.i +
+    '" aria-label="Маршрут ' +
+    esc(p.name) +
+    '">' +
+    '<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" fill="' +
+    ink +
+    '">' +
+    '<circle cx="14" cy="14" r="13" fill="#141a24"/><circle cx="14" cy="14" r="12" fill="white"/>' +
+    '<circle cx="14" cy="14" r="10.6" fill="' +
+    fill +
+    '"/>' +
+    symbol +
+    "</svg>" +
+    (showName ? '<span class="caption">' + esc(p.label) + "</span>" : "") +
+    "</button>"
+  );
+}
+
+function groupCouriers(map, drivers) {
+  const groups = [];
+  for (const person of drivers) {
+    const xy = map.latLngToContainerPoint(person.car);
+    const nearby = map.getZoom() <= 16 && groups.find((g) => g.xy.distanceTo(xy) < 37);
+    if (!nearby) groups.push({ xy, people: [person] });
+    else {
+      const n = nearby.people.length;
+      nearby.xy = nearby.xy
+        .multiplyBy(n)
+        .add(xy)
+        .divideBy(n + 1);
+      nearby.people.push(person);
+    }
+  }
+  return groups;
+}
+
+export function createCity(el, close) {
+  const L = window.L;
+  const map = L.map(el, {
+    attributionControl: false,
+    zoomControl: false,
+    zoomSnap: 0.25,
+    minZoom: 9,
+    maxZoom: 19,
+    zoomAnimation: false,
+    fadeAnimation: false,
+    markerZoomAnimation: false,
+  }).setView(cafe, 13);
+  const tiles = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 19,
+    updateWhenIdle: true,
+  });
+  const error = el.parentNode.querySelector(".tileError");
+  tiles.on("tileerror", () => {
+    error.hidden = false;
+  });
+  tiles.on("tileload", () => {
+    error.hidden = true;
+  });
+  tiles.addTo(map);
+  const graphics = L.layerGroup().addTo(map);
+  let frame = 0,
+    view,
+    needsFit = true,
+    points = [cafe],
+    lastSize = "";
+  let stacks = [];
+  const hover = matchMedia("(hover:hover)");
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const cycle = setInterval(() => {
+    if (
+      document.hidden ||
+      reducedMotion.matches ||
+      !el.clientWidth ||
+      el.closest("#che-returns").querySelector("dialog[open]")
+    )
+      return;
+    for (const stack of stacks) {
+      const button = stack.element.querySelector("button");
+      if (button.matches(":focus, :active") || (hover.matches && button.matches(":hover"))) continue;
+      stack.index = (stack.index + 1) % stack.orders.length;
+      stack.element.innerHTML = pin(stack.orders, false, view.route?.leg, stack.index);
+    }
+  }, 5000);
+  function marker(pt, html, z) {
+    return L.marker(pt, {
+      icon: L.divIcon({ html, className: "marker", iconSize: [0, 0] }),
+      keyboard: false,
+      zIndexOffset: z,
+    }).addTo(graphics);
+  }
+  function paint() {
+    if (!view || !el.clientWidth) return;
+    const { list, drivers, route, selected, paths } = view;
+    const focus = el.contains(document.activeElement) ? document.activeElement.dataset.do : null;
+    const previous = new Map(stacks.map((stack) => [stack.key, stack.orders[stack.index].id]));
+    stacks = [];
+    graphics.clearLayers();
+    if (paths.length) {
+      // Separate subpaths keep snapped endpoints and missing legs disconnected.
+      const line = { interactive: false, smoothFactor: 0.5 };
+      L.polyline(paths, { ...line, weight: 7, color: "#fff", opacity: 0.93 }).addTo(graphics);
+      L.polyline(paths, {
+        ...line,
+        weight: 4,
+        color: route ? courierPaint(route.id).fill : "#277ce9",
+      }).addTo(graphics);
+    }
+    const couriers = groupCouriers(map, drivers);
+    const groups = [];
+    const sorted = list
+      .filter((o) => o.point)
+      .sort((a, b) => (a.left ?? Infinity) - (b.left ?? Infinity) || a.s - b.s);
+    for (const o of sorted) {
+      const xy = map.latLngToContainerPoint(o.point);
+      const group = groups.find((g) => Math.abs(g.xy.x - xy.x) < 153 && Math.abs(g.xy.y - xy.y) < 64);
+      if (group && route && Math.hypot(group.xy.x - xy.x, group.xy.y - xy.y) > 34) {
+        // Labels extend upwards. Compact the lower stop so its label cannot cover the one above.
+        if (group.xy.y > xy.y) group.small = true;
+        groups.push({ xy, orders: [o], small: group.xy.y <= xy.y });
+      } else if (group && !selected) group.orders.push(o);
+      else groups.push({ xy, orders: [o] });
+    }
+    for (const group of groups) {
+      const o = group.orders[0];
+      // Leave space for a courier at the door without moving the courier marker.
+      group.lift =
+        !group.small &&
+        couriers.some((c) => Math.abs(c.xy.x - group.xy.x) < 88 && Math.abs(c.xy.y - group.xy.y) < 12);
+      if (group.small && group.orders.length === 1) {
+        const index = route.leg.indexOf(o) + 1;
+        const layer = marker(
+          o.point,
+          '<button class="pin smallpin" data-do="order:' +
+            o.id +
+            '" style="--t:' +
+            route.color +
+            '" aria-label="' +
+            esc(o.address) +
+            '">' +
+            index +
+            "</button>",
+          1400,
+        );
+        if (couriers.some((c) => c.xy.distanceTo(group.xy) < 32)) layer.getElement().classList.add("lift");
+      } else {
+        const key = group.orders.map((o) => o.id).join(",");
+        const index = Math.max(
+          0,
+          group.orders.findIndex((o) => o.id === previous.get(key)),
+        );
+        const layer = marker(
+          o.point,
+          pin(group.orders, !!selected, route?.leg, index),
+          selected ? 3000 : 1000,
+        );
+        if (group.lift) layer.getElement().classList.add("lift");
+        if (group.orders.length > 1)
+          stacks.push({ key, orders: group.orders, index, element: layer.getElement() });
+      }
+    }
+    marker(
+      cafe,
+      '<button class="spot" data-do="home" aria-label="Чабрец"><img src="./che.png" alt="CHE"></button>',
+      500,
+    );
+    // Reserve room for order pins and the restaurant before placing names.
+    const occupied = groups.map((g) => ({
+      x: g.xy.x,
+      y: g.xy.y - (g.small ? 0 : g.lift ? 44 : 30),
+      w: g.small ? 19 : 76,
+      h: g.small ? 19 : 31,
+    }));
+    occupied.push({ ...map.latLngToContainerPoint(cafe), w: 22, h: 22 });
+    const { x: width, y: height } = map.getSize();
+    const bottom = height - el.closest(".geo").querySelector(".sheet").offsetHeight;
+    const parent = el.getBoundingClientRect();
+    for (const control of el.parentNode.querySelectorAll(".tools button,.zoom button,.mapInfo")) {
+      const rect = control.getBoundingClientRect();
+      if (rect.width)
+        occupied.push({
+          x: rect.left - parent.left + rect.width / 2,
+          y: rect.top - parent.top + rect.height / 2,
+          w: rect.width / 2,
+          h: rect.height / 2,
+        });
+    }
+    for (const { xy } of couriers) occupied.push({ x: xy.x, y: xy.y, w: 14, h: 14 });
+    for (const { xy, people } of couriers) {
+      if (people.length > 1) {
+        const ids = people.map((p) => p.i).join(",");
+        marker(
+          map.containerPointToLatLng(xy),
+          '<button class="courierPin" data-do="nearby:' +
+            ids +
+            '" aria-label="Курьеров рядом · ' +
+            people.length +
+            '"><span class="courierCount">' +
+            people.length +
+            "</span></button>",
+          2000,
+        );
+        continue;
+      }
+      const person = people[0];
+      const label = { x: xy.x, y: xy.y + 25, w: person.label.length * 3.9 + 4, h: 9 };
+      const showName =
+        label.x > label.w &&
+        label.x < width - label.w &&
+        label.y < bottom - label.h &&
+        !occupied.some(
+          (b) => Math.abs(label.x - b.x) < label.w + b.w && Math.abs(label.y - b.y) < label.h + b.h,
+        );
+      if (showName) occupied.push(label);
+      marker(person.car, courierMarker(person, showName), 2000);
+    }
+    if (focus) el.querySelector('[data-do="' + CSS.escape(focus) + '"]')?.focus({ preventScroll: true });
+  }
+  function fit() {
+    if (!el.clientWidth || !view) return;
+    const h = el.clientHeight,
+      w = el.clientWidth;
+    const sheet = el.closest(".geo").querySelector(".sheet").offsetHeight;
+    const bottom = Math.min(h * 0.7, sheet + 38);
+    const top = Math.max(25, Math.min(view.paths.length ? 86 : 124, (h - bottom) * 0.49));
+    const side = Math.min(88, w * 0.24);
+    map.fitBounds(L.latLngBounds(points), {
+      animate: false,
+      maxZoom: view.selected ? 16 : 14.5,
+      paddingTopLeft: [side, top],
+      paddingBottomRight: [side + 16, bottom],
+    });
+    needsFit = false;
+  }
+  function layout() {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      if (!el.clientWidth) return;
+      const size = el.clientWidth + "x" + el.clientHeight;
+      el.parentNode.style.setProperty("--sheet-height", sheet.offsetHeight + "px");
+      if (lastSize !== size) {
+        map.invalidateSize({ pan: false });
+        lastSize = size;
+        needsFit = true;
+      }
+      if (needsFit) fit();
+      paint();
+    });
+  }
+  const observer = new ResizeObserver(layout);
+  const sheet = el.closest(".geo").querySelector(".sheet");
+  observer.observe(el);
+  observer.observe(sheet);
+  map.on("moveend", paint);
+  map.on("click", (e) => {
+    if (!e.originalEvent.target.closest("button")) close();
+  });
+  return {
+    render(model, refit) {
+      const hasRoads = !!view?.paths.length;
+      view = model;
+      points = [...model.list.map((o) => o.point).filter(Boolean), ...model.drivers.map((p) => p.car)];
+      for (const path of model.paths) points.push(...path);
+      if (!model.selected || !points.length) points.push(cafe);
+      el.style.setProperty("--tone", layers[model.layer][1]);
+      needsFit ||= refit || (!hasRoads && !!model.paths.length);
+      layout();
+    },
+    zoom(delta) {
+      map.setZoom(map.getZoom() + delta);
+    },
+    reload() {
+      tiles.redraw();
+    },
+    destroy() {
+      clearInterval(cycle);
+      stacks = [];
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      map.remove();
+    },
+  };
+}

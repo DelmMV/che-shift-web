@@ -1,0 +1,148 @@
+:root {
+  color-scheme: light;
+  --bg: #e9e9df;
+  --panel: #fcfbf3;
+  --ink: #232623;
+  --muted: #575f59;
+  --line: #cacec2;
+  --red: #b32942;
+  --button: #fff;
+  --green: #09684d;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #111316;
+    --panel: #1e2025;
+    --ink: #f6f6f8;
+    --muted: #b5bbc5;
+    --line: #41454d;
+    --red: #ff828c;
+    --button: #310c10;
+    --green: #78dfb9;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--bg);
+  font:
+    16px/1.4 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    Arial,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+#welcome {
+  width: min(100%, 450px);
+  margin: auto;
+  padding: max(28px, env(safe-area-inset-top)) 22px 40px;
+}
+#welcome header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#welcome header {
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+#welcome header strong {
+  font-size: 20px;
+  letter-spacing: -0.4px;
+}
+small,
+label,
+p {
+  color: var(--muted);
+  font-size: 15px;
+}
+small,
+label {
+  display: block;
+}
+label {
+  margin: 18px 0 6px;
+  font-weight: 550;
+}
+#welcome img {
+  border-radius: 11px;
+}
+.route {
+  width: 100%;
+  margin: clamp(24px, 6vh, 60px) 0 0;
+  color: var(--red);
+}
+.cutout {
+  fill: var(--bg);
+}
+h1 {
+  font-size: 32px;
+  line-height: 1.15;
+  letter-spacing: -1px;
+  margin: 24px 0 12px;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+  border: 0;
+}
+#welcome button,
+#welcome input {
+  border-radius: 14px;
+}
+input {
+  display: block;
+  width: 100%;
+  height: 54px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 0 15px;
+}
+button {
+  color: var(--red);
+  font-weight: 600;
+  background: none;
+  cursor: pointer;
+  min-height: 44px;
+}
+button:disabled {
+  opacity: 0.6;
+}
+:focus-visible {
+  outline: 3px solid var(--green);
+  outline-offset: 2px;
+}
+.field {
+  position: relative;
+}
+#pass {
+  padding-right: 105px;
+}
+#show {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  font-size: 14px;
+  padding: 0 10px;
+}
+.submit {
+  margin-top: 24px;
+  width: 100%;
+  height: 54px;
+  background: var(--red);
+  color: var(--button);
+  font-size: 18px;
+}
+#message {
+  color: var(--red);
+}
+
+[hidden] {
+  display: none !important;
+}

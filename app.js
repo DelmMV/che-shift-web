@@ -1,0 +1,149 @@
+import { createShift } from "./shift.js";
+const byId = (id) => document.getElementById(id);
+const form = byId("login"),
+  pass = byId("pass"),
+  show = byId("show"),
+  retry = byId("retry");
+const welcome = byId("welcome"),
+  root = byId("che-returns"),
+  message = byId("message");
+// GitHub Pages runs on a separate site. Keep its session in memory so Safari
+// does not need third-party cookies. Local previews keep using HttpOnly cookies.
+const api = document.querySelector('meta[name="che-api"]')?.content;
+const inviteKey = "che-shift-web:invite";
+let session = "", invite = "";
+if (api) {
+  invite = new URLSearchParams(location.hash.slice(1)).get("join") || "";
+  try { invite ||= localStorage.getItem(inviteKey) || ""; } catch {}
+}
+function call(path, options = {}) {
+  if (!api) return fetch(path, options);
+  const headers = new Headers(options.headers);
+  if (session) headers.set("Authorization", "Bearer " + session);
+  if (path === "/api/login") headers.set("X-Che-Invite", invite);
+  return fetch(api + path, { ...options, headers, credentials: "omit", redirect: "error", cache: "no-store" });
+}
+let view,
+  timer,
+  request,
+  loggingOut = false;
+function clear() {
+  clearTimeout(timer);
+  request?.abort();
+  view?.destroy();
+  view = null;
+  root.hidden = true;
+  welcome.hidden = false;
+  retry.hidden = true;
+  message.textContent = "";
+}
+async function logout() {
+  loggingOut = true;
+  clear();
+  try {
+    if (!(await call("/api/logout", { method: "POST" })).ok) throw Error();
+    session = "";
+    if (api) {
+      try { localStorage.removeItem(inviteKey); } catch {}
+    }
+    loggingOut = false;
+    form.reset();
+    form.hidden = false;
+  } catch {
+    retry.hidden = false;
+    message.textContent = "Выход не подтверждён. Повторите при восстановлении связи.";
+  }
+}
+async function refresh() {
+  if (loggingOut) return logout();
+  clearTimeout(timer);
+  request?.abort();
+  const controller = (request = new AbortController());
+  const limit = setTimeout(() => controller.abort(), 12000);
+  retry.hidden = true;
+  try {
+    if (api && !session) {
+      clear();
+      form.hidden = !/^[A-Za-z0-9_-]{43}$/.test(invite);
+      if (form.hidden) message.textContent = "Для входа откройте ссылку вашей команды.";
+      return;
+    }
+    const response = await call("/api/shift", { cache: "no-store", signal: controller.signal });
+    if (request !== controller) return;
+    if (response.status === 401) {
+      session = "";
+      clear();
+      form.hidden = false;
+      return;
+    }
+    if (!response.ok) throw Error();
+    const snapshot = await response.json();
+    if (controller.signal.aborted) return;
+    form.hidden = welcome.hidden = true;
+    root.hidden = false;
+    view ??= createShift(root, logout, refresh);
+    view.update(snapshot);
+  } catch (error) {
+    if (controller !== request) return;
+    if (view) view.failed();
+    else {
+      welcome.hidden = false;
+      root.hidden = true;
+      retry.hidden = false;
+      message.textContent = "Не удалось обновить смену. Проверьте соединение.";
+    }
+  } finally {
+    clearTimeout(limit);
+  }
+  timer = setTimeout(refresh, 15000);
+}
+show.onclick = () => {
+  pass.type = pass.type === "password" ? "text" : "password";
+  show.textContent = pass.type === "password" ? "Показать" : "Скрыть";
+};
+form.onsubmit = async (event) => {
+  event.preventDefault();
+  const submit = form.querySelector(".submit");
+  submit.disabled = true;
+  message.textContent = "Проверяем вход…";
+  try {
+    const response = await call("/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ login: byId("user").value.trim(), password: pass.value }),
+    });
+    if (response.ok) {
+      if (api) {
+        session = (await response.json()).session;
+        try { localStorage.setItem(inviteKey, invite); } catch {}
+      }
+      pass.type = "password";
+      show.textContent = "Показать";
+      pass.value = "";
+      form.hidden = true;
+      return await refresh();
+    }
+    message.textContent =
+      response.status === 429
+        ? "Слишком много попыток. Попробуйте через минуту."
+        : response.status === 403 && api
+          ? "Ссылка недействительна. Откройте свежую ссылку команды."
+        : response.status === 401
+          ? "Неверный логин или пароль."
+          : "Войти не удалось. Попробуйте ещё раз.";
+  } catch {
+    message.textContent = "Нет связи с сервером.";
+  } finally {
+    submit.disabled = false;
+  }
+};
+retry.onclick = refresh;
+window.addEventListener("pagehide", () => {
+  clear();
+  request = null;
+});
+window.addEventListener("pageshow", refresh);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && view) refresh();
+});
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
