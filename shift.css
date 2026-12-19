@@ -923,6 +923,32 @@
   color: #ffb5b7;
   background: #612830;
 }
+#che-returns .pin .assigned {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  left: -7px;
+  top: -20px;
+  width: 25px;
+  height: 25px;
+  border: 2px solid #20232a;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.35px;
+}
+#che-returns .map .pin .assigned + .stop {
+  left: auto;
+  right: -6px;
+}
+#che-returns .pin.smallpin .assigned {
+  left: -13px;
+  top: -13px;
+  width: 22px;
+  height: 22px;
+  font-size: 9px;
+}
 #che-returns .pin .stop {
   position: absolute;
   left: -9px;

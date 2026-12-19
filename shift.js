@@ -1,5 +1,5 @@
-import { ic } from "./icons.js?v=1da41dc8231c76e3";
-import { createCity, layers } from "./city.js?v=1da41dc8231c76e3";
+import { ic } from "./icons.js?v=a8ab143d02115d24";
+import { createCity, layers } from "./city.js?v=a8ab143d02115d24";
 import {
   activeMask,
   cafe,
@@ -18,7 +18,7 @@ import {
   time,
   visible,
   word,
-} from "./orders.js?v=1da41dc8231c76e3";
+} from "./orders.js?v=a8ab143d02115d24";
 
 const palette = [
   ["#006c54", "#83e4c4"],
@@ -41,18 +41,7 @@ const b = (action, body, cls = "", label = "", attrs = "") =>
   body +
   "</button>";
 const paint = (p) => "--paint:light-dark(" + p.ink + "," + p.color + ");--who:" + p.color;
-const avatar = (p) =>
-  '<span class="person" style="--who:' +
-  p.color +
-  '">' +
-  esc(
-    p.name
-      .split(" ")
-      .map((w) => w[0])
-      .slice(0, 2)
-      .join(""),
-  ) +
-  "</span>";
+const avatar = (p) => `<span class="person" style="--who:${p.color}">${esc(p.initials)}</span>`;
 function badge(o, history = false) {
   if (!isActive(o))
     return o.deliveredAt && history ? '<span class="badge" style="--t:var(--mint)">Доставил</span>' : "";
@@ -551,6 +540,7 @@ export function createShift(root, logout, refresh) {
     city.render(
       {
         list: selected ? [selected] : route ? route.leg.filter(isActive) : list,
+        people: model.people,
         drivers,
         route,
         paths: route ? (route.paths ?? []) : preview ? [preview.points] : [],

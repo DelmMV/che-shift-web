@@ -1,4 +1,4 @@
-import { cafe, borders, esc, stages, isActive } from "./orders.js?v=1da41dc8231c76e3";
+import { cafe, borders, delivery, esc, stages, isActive } from "./orders.js?v=a8ab143d02115d24";
 
 export const layers = [
   ["Обычная", "none"],
@@ -32,8 +32,22 @@ function stackStyle(group, index) {
   return `;--depth:${depth}px;--layers:${layers.join(",")}`;
 }
 
-function pin(group, selected, trip, index = 0) {
+function assignedCourier(order, people) {
+  return order.s === delivery && order.courierId
+    ? people.find((person) => person.id === order.courierId)
+    : null;
+}
+
+function courierBadge(person) {
+  if (!person?.initials) return "";
+  const { fill, ink } = courierPaint(person.id);
+  return `<span class="assigned" aria-hidden="true" style="background:${fill};color:${ink}">${esc(person.initials)}</span>`;
+}
+
+function pin(group, view, index = 0) {
   const order = group[index];
+  const trip = view.route?.leg;
+  const courier = assignedCourier(order, view.people);
   const stack = group.length > 1;
   const color = !stack && order.left < 0 ? "#ff8b93" : statusColor(order);
   const sequence = trip?.findIndex((o) => o.id === order.id);
@@ -56,11 +70,12 @@ function pin(group, selected, trip, index = 0) {
   const title =
     esc(order.address) +
     (isActive(order) ? " · " + stages[order.s] : "") +
+    (courier ? " · Курьер " + esc(courier.name) : "") +
     (stack ? " · Заказ " + position : "");
   const action = stack ? "cluster:" + group.map((o) => o.id).join(",") : "order:" + order.id;
   return (
     '<button class="pin ' +
-    (selected ? "picked " : "") +
+    (view.selected ? "picked " : "") +
     (stack ? "cluster" : "") +
     '" style="--t:' +
     color +
@@ -74,6 +89,7 @@ function pin(group, selected, trip, index = 0) {
     '" data-index="' +
     index +
     '">' +
+    courierBadge(courier) +
     badge +
     "<b>" +
     label +
@@ -191,7 +207,7 @@ export function createCity(el, close) {
       const button = stack.element.querySelector("button");
       if (button.matches(":focus, :active") || (hover.matches && button.matches(":hover"))) continue;
       stack.index = (stack.index + 1) % stack.orders.length;
-      stack.element.innerHTML = pin(stack.orders, false, view.route?.leg, stack.index);
+      stack.element.innerHTML = pin(stack.orders, view, stack.index);
     }
   }, 5000);
   function marker(pt, html, z) {
@@ -241,6 +257,7 @@ export function createCity(el, close) {
         couriers.some((c) => Math.abs(c.xy.x - group.xy.x) < 88 && Math.abs(c.xy.y - group.xy.y) < 12);
       if (group.small && group.orders.length === 1) {
         const index = route.leg.indexOf(o) + 1;
+        const courier = assignedCourier(o, view.people);
         const layer = marker(
           o.point,
           '<button class="pin smallpin" data-do="order:' +
@@ -249,7 +266,9 @@ export function createCity(el, close) {
             route.color +
             '" aria-label="' +
             esc(o.address) +
+            (courier ? " · Курьер " + esc(courier.name) : "") +
             '">' +
+            courierBadge(courier) +
             index +
             "</button>",
           1400,
@@ -263,7 +282,7 @@ export function createCity(el, close) {
         );
         const layer = marker(
           o.point,
-          pin(group.orders, !!selected, route?.leg, index),
+          pin(group.orders, view, index),
           selected ? 3000 : 1000,
         );
         if (group.lift) layer.getElement().classList.add("lift");
@@ -334,7 +353,7 @@ export function createCity(el, close) {
     const sheet = el.closest(".geo").querySelector(".sheet").offsetHeight;
     const bottom = Math.min(h * 0.7, sheet + 38);
     // Reserve room below the filter for the badge, pin and colored edges.
-    const top = !view.selected && view.list.length > 1
+    const top = !view.selected && (view.list.length > 1 || view.list[0]?.s === delivery)
       ? Math.max(25, Math.min(134 + stackDepth(view.list.length), (h - bottom) * 0.78))
       : Math.max(25, Math.min(view.paths.length ? 86 : 124, (h - bottom) * 0.49));
     const side = Math.min(88, w * 0.24);
