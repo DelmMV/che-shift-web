@@ -1,5 +1,5 @@
-import { ic } from "./icons.js?v=e8a72b58c4e69d5c";
-import { createCity, layers } from "./city.js?v=e8a72b58c4e69d5c";
+import { ic } from "./icons.js?v=9ea6ce89d0212256";
+import { createCity, layers } from "./city.js?v=9ea6ce89d0212256";
 import {
   activeMask,
   cafe,
@@ -18,7 +18,7 @@ import {
   time,
   visible,
   word,
-} from "./orders.js?v=e8a72b58c4e69d5c";
+} from "./orders.js?v=9ea6ce89d0212256";
 
 const palette = [
   ["#006c54", "#83e4c4"],
@@ -615,15 +615,12 @@ export function createShift(root, logout, refresh) {
     overview();
     drawPeople();
     drawSheet(list);
-    const drivers = showCouriers()
-      ? model.people.filter(
-          (q) =>
-            q.car &&
-            (selected || route
-              ? q === p
-              : s.scope !== "idle" && (!filtered || list.some((o) => o.courierId === q.id))),
-        )
-      : [];
+    const drivers = model.people.filter((q) => {
+      if (!q.car) return false;
+      if (selected) return s.cars && q === p;
+      if (q === route) return true;
+      return s.cars && s.scope !== "idle" && (!filtered || list.some((o) => o.courierId === q.id));
+    });
     city.render(
       {
         list,

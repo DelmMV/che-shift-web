@@ -1,4 +1,4 @@
-import { cafe, borders, delivery, esc, markerTime, stages, isActive } from "./orders.js?v=e8a72b58c4e69d5c";
+import { cafe, borders, delivery, esc, markerTime, stages, isActive } from "./orders.js?v=9ea6ce89d0212256";
 
 export const layers = [
   ["Обычная", "none"],
@@ -120,13 +120,13 @@ export function courierPaint(id) {
   };
 }
 
-function courierMarker(p, showName) {
+function courierMarker(p, showName, muted) {
   const { fill, ink } = courierPaint(p.id);
   const symbol = Number.isFinite(p.bearing)
     ? '<path transform="rotate(' + p.bearing + ' 14 14)" d="M14 6.7 20.1 19.6 14 16.9 7.9 19.6Z"/>'
     : '<circle cx="14" cy="14" r="3.3"/>';
   return (
-    '<button class="courierPin" data-do="route:' +
+    '<button class="courierPin' + (muted ? " mutedCourier" : "") + '" data-do="route:' +
     p.i +
     '" aria-label="Маршрут ' +
     esc(p.name) +
@@ -145,11 +145,12 @@ function courierMarker(p, showName) {
   );
 }
 
-function groupCouriers(map, drivers) {
+function groupCouriers(map, drivers, active) {
   const groups = [];
   for (const person of drivers) {
+    if (person === active) continue;
     const xy = map.latLngToContainerPoint(person.car);
-    const nearby = map.getZoom() <= 16 && groups.find((g) => g.xy.distanceTo(xy) < 37);
+    const nearby = (active || map.getZoom() <= 16) && groups.find((g) => g.xy.distanceTo(xy) < 37);
     if (!nearby) groups.push({ xy, people: [person] });
     else {
       const n = nearby.people.length;
@@ -159,6 +160,17 @@ function groupCouriers(map, drivers) {
         .divideBy(n + 1);
       nearby.people.push(person);
     }
+  }
+  if (active?.car) {
+    // Keep the selected courier on the route and separate overlapping tap targets.
+    const xy = map.latLngToContainerPoint(active.car);
+    for (const group of groups) {
+      const gap = group.xy.distanceTo(xy);
+      if (gap >= 40) continue;
+      const offset = gap ? group.xy.subtract(xy).multiplyBy(40 / gap) : [40, 0];
+      group.xy = xy.add(offset);
+    }
+    groups.unshift({ xy, people: [active] });
   }
   return groups;
 }
@@ -240,7 +252,8 @@ export function createCity(el, close) {
         color: route ? courierPaint(route.id).fill : "#277ce9",
       }).addTo(graphics);
     }
-    const couriers = groupCouriers(map, drivers);
+    const activeCourier = selected ? null : route;
+    const couriers = groupCouriers(map, drivers, activeCourier);
     const groups = [];
     // A selection from courier history can fall outside the active map filters.
     const orders = selected && !list.includes(selected) ? [...list, selected] : list;
@@ -338,11 +351,14 @@ export function createCity(el, close) {
     }
     for (const { xy } of couriers) occupied.push({ x: xy.x, y: xy.y, w: 14, h: 14 });
     for (const { xy, people } of couriers) {
+      const person = people[0];
+      const muted = activeCourier && person !== activeCourier;
+      const point = map.containerPointToLatLng(xy);
       if (people.length > 1) {
         const ids = people.map((p) => p.i).join(",");
         marker(
-          map.containerPointToLatLng(xy),
-          '<button class="courierPin" data-do="nearby:' +
+          point,
+          '<button class="courierPin' + (muted ? " mutedCourier" : "") + '" data-do="nearby:' +
             ids +
             '" aria-label="Курьеров рядом · ' +
             people.length +
@@ -353,7 +369,6 @@ export function createCity(el, close) {
         );
         continue;
       }
-      const person = people[0];
       const label = { x: xy.x, y: xy.y + 25, w: person.label.length * 3.9 + 4, h: 9 };
       const showName =
         label.x > label.w &&
@@ -363,7 +378,7 @@ export function createCity(el, close) {
           (b) => Math.abs(label.x - b.x) < label.w + b.w && Math.abs(label.y - b.y) < label.h + b.h,
         );
       if (showName) occupied.push(label);
-      marker(person.car, courierMarker(person, showName), 2000);
+      marker(point, courierMarker(person, showName, muted), person === activeCourier ? 2500 : 2000);
     }
     if (focus) el.querySelector('[data-do="' + CSS.escape(focus) + '"]')?.focus({ preventScroll: true });
   }
@@ -418,7 +433,8 @@ export function createCity(el, close) {
       const focusOrders = model.selected ? [model.selected] : model.route?.leg.filter(isActive);
       view = { ...model, focusOrders };
       const fitOrders = focusOrders ?? model.list;
-      points = [...fitOrders.map((o) => o.point).filter(Boolean), ...model.drivers.map((p) => p.car)];
+      const fitDrivers = model.route ? model.drivers.filter((p) => p === model.route) : model.drivers;
+      points = [...fitOrders.map((o) => o.point).filter(Boolean), ...fitDrivers.map((p) => p.car)];
       for (const path of model.paths) points.push(...path);
       if (!model.selected || !points.length) points.push(cafe);
       el.style.setProperty("--tone", layers[model.layer][1]);

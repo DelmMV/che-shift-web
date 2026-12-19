@@ -127,12 +127,14 @@
   border-bottom-right-radius: 2px;
   box-sizing: border-box;
 }
-#che-returns .pin.mutedOrder:not(:focus-visible) {
+#che-returns .pin.mutedOrder:not(:focus-visible),
+#che-returns .courierPin.mutedCourier:not(:focus-visible) {
   opacity: 0.7;
   filter: saturate(0.65);
 }
 @media (hover: hover) {
-  #che-returns .pin.mutedOrder:hover {
+  #che-returns .pin.mutedOrder:hover,
+  #che-returns .courierPin.mutedCourier:hover {
     opacity: 1;
     filter: none;
   }
