@@ -1,5 +1,5 @@
-import { ic } from "./icons.js?v=d760b7d6af7a3493";
-import { createCity, layers } from "./city.js?v=d760b7d6af7a3493";
+import { ic } from "./icons.js?v=9465b2906f5878b1";
+import { createCity, layers } from "./city.js?v=9465b2906f5878b1";
 import {
   activeMask,
   cafe,
@@ -18,7 +18,7 @@ import {
   time,
   visible,
   word,
-} from "./orders.js?v=d760b7d6af7a3493";
+} from "./orders.js?v=9465b2906f5878b1";
 
 const palette = [
   ["#006c54", "#83e4c4"],
@@ -626,7 +626,7 @@ export function createShift(root, logout, refresh) {
       : [];
     city.render(
       {
-        list: selected ? [selected] : route ? route.leg.filter(isActive) : list,
+        list: route && !selected ? route.leg.filter(isActive) : list,
         people: model.people,
         drivers,
         route,

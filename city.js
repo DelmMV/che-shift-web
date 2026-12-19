@@ -1,4 +1,4 @@
-import { cafe, borders, delivery, esc, markerTime, stages, isActive } from "./orders.js?v=d760b7d6af7a3493";
+import { cafe, borders, delivery, esc, markerTime, stages, isActive } from "./orders.js?v=9465b2906f5878b1";
 
 export const layers = [
   ["Обычная", "none"],
@@ -76,7 +76,7 @@ function pin(group, view, index = 0) {
   const action = stack ? "cluster:" + group.map((o) => o.id).join(",") : "order:" + order.id;
   return (
     '<button class="pin ' +
-    (view.selected ? "picked " : "") +
+    (view.selected === order ? "picked " : view.selected ? "mutedOrder " : "") +
     (stack ? "cluster" : "") +
     '" style="--t:' +
     color +
@@ -206,6 +206,7 @@ export function createCity(el, close) {
     )
       return;
     for (const stack of stacks) {
+      if (stack.orders[stack.index] === view.selected) continue;
       const button = stack.element.querySelector("button");
       if (button.matches(":focus, :active") || (hover.matches && button.matches(":hover"))) continue;
       stack.index = (stack.index + 1) % stack.orders.length;
@@ -238,21 +239,26 @@ export function createCity(el, close) {
     }
     const couriers = groupCouriers(map, drivers);
     const groups = [];
-    const sorted = list
+    // A selection from courier history can fall outside the active map filters.
+    const orders = selected && !list.includes(selected) ? [...list, selected] : list;
+    const sorted = orders
       .filter((o) => o.point)
       .sort((a, b) => (a.left ?? Infinity) - (b.left ?? Infinity) || a.s - b.s);
     for (const o of sorted) {
       const xy = map.latLngToContainerPoint(o.point);
       const group = groups.find((g) => Math.abs(g.xy.x - xy.x) < 153 && Math.abs(g.xy.y - xy.y) < 64);
-      if (group && route && Math.hypot(group.xy.x - xy.x, group.xy.y - xy.y) > 34) {
+      if (group && route && !selected && Math.hypot(group.xy.x - xy.x, group.xy.y - xy.y) > 34) {
         // Labels extend upwards. Compact the lower stop so its label cannot cover the one above.
         if (group.xy.y > xy.y) group.small = true;
         groups.push({ xy, orders: [o], small: group.xy.y <= xy.y });
-      } else if (group && !selected) group.orders.push(o);
+      } else if (group) group.orders.push(o);
       else groups.push({ xy, orders: [o] });
     }
     for (const group of groups) {
-      const o = group.orders[0];
+      const selectedIndex = group.orders.indexOf(selected);
+      const picked = selectedIndex >= 0;
+      const o = picked ? selected : group.orders[0];
+      if (picked) group.xy = map.latLngToContainerPoint(o.point);
       // Leave space for a courier at the door without moving the courier marker.
       group.lift =
         !group.small &&
@@ -278,14 +284,13 @@ export function createCity(el, close) {
         if (couriers.some((c) => c.xy.distanceTo(group.xy) < 32)) layer.getElement().classList.add("lift");
       } else {
         const key = group.orders.map((o) => o.id).join(",");
-        const index = Math.max(
-          0,
-          group.orders.findIndex((o) => o.id === previous.get(key)),
-        );
+        const index = picked
+          ? selectedIndex
+          : Math.max(0, group.orders.findIndex((o) => o.id === previous.get(key)));
         const layer = marker(
           o.point,
           pin(group.orders, view, index),
-          selected ? 3000 : 1000,
+          picked ? 3000 : 1000,
         );
         if (group.lift) layer.getElement().classList.add("lift");
         if (group.orders.length > 1)
@@ -396,7 +401,8 @@ export function createCity(el, close) {
     render(model, refit) {
       const hasRoads = !!view?.paths.length;
       view = model;
-      points = [...model.list.map((o) => o.point).filter(Boolean), ...model.drivers.map((p) => p.car)];
+      const fitOrders = model.selected ? [model.selected] : model.list;
+      points = [...fitOrders.map((o) => o.point).filter(Boolean), ...model.drivers.map((p) => p.car)];
       for (const path of model.paths) points.push(...path);
       if (!model.selected || !points.length) points.push(cafe);
       el.style.setProperty("--tone", layers[model.layer][1]);
