@@ -1,4 +1,4 @@
-import { cafe, borders, delivery, esc, stages, isActive } from "./orders.js?v=5f8dd6341a58cf0c";
+import { cafe, borders, delivery, esc, markerTime, stages, isActive } from "./orders.js?v=d760b7d6af7a3493";
 
 export const layers = [
   ["Обычная", "none"],
@@ -54,9 +54,9 @@ function pin(group, view, index = 0) {
   const number = sequence >= 0 && trip.length > 1 ? '<span class="stop">' + (sequence + 1) + "</span>" : "";
   const [street, ...house] = order.short.split(", ");
   const label = "<span>" + esc(street) + "</span>" + (house.length ? ", " + esc(house.join(", ")) : "");
-  const deadline = order.left == null ? "" : order.left + "м";
+  const deadline = markerTime(order.left);
   const info =
-    '<span class="info">' +
+    (deadline.includes(" ") ? '<span class="info longTime">' : '<span class="info">') +
     order.id +
     " <i>×" +
     (order.factor ?? "?") +
@@ -70,6 +70,7 @@ function pin(group, view, index = 0) {
   const title =
     esc(order.address) +
     (isActive(order) ? " · " + stages[order.s] : "") +
+    (deadline ? " · " + deadline : "") +
     (courier ? " · Курьер " + esc(courier.name) : "") +
     (stack ? " · Заказ " + position : "");
   const action = stack ? "cluster:" + group.map((o) => o.id).join(",") : "order:" + order.id;
@@ -399,7 +400,8 @@ export function createCity(el, close) {
       for (const path of model.paths) points.push(...path);
       if (!model.selected || !points.length) points.push(cafe);
       el.style.setProperty("--tone", layers[model.layer][1]);
-      needsFit ||= refit || (!hasRoads && !!model.paths.length);
+      // An order preview can receive its road after the sheet is already open.
+      needsFit ||= refit || (!model.selected && !hasRoads && !!model.paths.length);
       layout();
     },
     zoom(delta) {

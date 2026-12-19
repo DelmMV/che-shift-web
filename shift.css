@@ -142,7 +142,7 @@
 }
 #che-returns .pin .info {
   display: flex;
-  gap: 5px;
+  gap: 6px;
   align-items: center;
   justify-content: space-between;
   font-size: 11px;
@@ -513,8 +513,9 @@
 #che-returns .geo .peek .small {
   font-size: 12px;
 }
-#che-returns .pin .info {
-  gap: 6px;
+#che-returns .pin .info.longTime {
+  gap: 3px;
+  font-family: Arial, sans-serif;
 }
 #che-returns .pin .info i {
   padding-inline: 3px;

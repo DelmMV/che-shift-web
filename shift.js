@@ -1,5 +1,5 @@
-import { ic } from "./icons.js?v=5f8dd6341a58cf0c";
-import { createCity, layers } from "./city.js?v=5f8dd6341a58cf0c";
+import { ic } from "./icons.js?v=d760b7d6af7a3493";
+import { createCity, layers } from "./city.js?v=d760b7d6af7a3493";
 import {
   activeMask,
   cafe,
@@ -18,7 +18,7 @@ import {
   time,
   visible,
   word,
-} from "./orders.js?v=5f8dd6341a58cf0c";
+} from "./orders.js?v=d760b7d6af7a3493";
 
 const palette = [
   ["#006c54", "#83e4c4"],
@@ -61,13 +61,35 @@ const eta = (p) =>
 const count = (n) => n + " " + word(n);
 const msg = (text) => '<div class="empty">' + text + "</div>";
 const sheetEdge = '<div class="sheetEdge"><span class="grip"></span></div>';
+const mapKey = (name) => "che-shift-web:map-" + name;
+function readMapSetting(name) {
+  try {
+    return JSON.parse(localStorage.getItem(mapKey(name)));
+  } catch {
+    return null;
+  }
+}
+function saveMapSetting(name, value) {
+  try {
+    if (value === null) localStorage.removeItem(mapKey(name));
+    else localStorage.setItem(mapKey(name), JSON.stringify(value));
+  } catch {}
+}
+function mapSettings() {
+  const layer = readMapSetting("layer");
+  const cars = readMapSetting("cars");
+  const filter = readMapSetting("filter");
+  return {
+    layer: Number.isInteger(layer) && layers[layer] ? layer : matchMedia("(prefers-color-scheme:dark)").matches ? 4 : 1,
+    cars: typeof cars === "boolean" ? cars : true,
+    mask: Number.isInteger(filter?.mask) && filter.mask >= 0 && filter.mask <= activeMask ? filter.mask : activeMask,
+    query: typeof filter?.query === "string" ? filter.query : "",
+  };
+}
 const fresh = () => ({
+  ...mapSettings(),
   mode: "map",
   scope: "all",
-  mask: activeMask,
-  query: "",
-  layer: matchMedia("(prefers-color-scheme:dark)").matches ? 4 : 1,
-  cars: true,
   since: 0,
   mark: 0,
   open: new Set(),
@@ -271,14 +293,11 @@ function drawAxis(axis, people, state, now) {
 
 function setupSplitter(layout) {
   const handle = layout.querySelector(".splitter");
-  const key = "che-shift-web:map-ratio";
   const controller = new AbortController();
   const options = { signal: controller.signal };
-  let ratio = null, drag = null;
-  try {
-    const saved = Number(localStorage.getItem(key));
-    if (saved > 0 && saved < 1) ratio = saved;
-  } catch {}
+  const saved = readMapSetting("ratio");
+  let ratio = Number.isFinite(saved) && saved > 0 && saved < 1 ? saved : null;
+  let drag = null;
 
   function resize(requested) {
     if (!handle.offsetWidth) return;
@@ -298,10 +317,7 @@ function setupSplitter(layout) {
   function save(next) {
     if (next === undefined) return;
     ratio = next;
-    try {
-      if (ratio === null) localStorage.removeItem(key);
-      else localStorage.setItem(key, String(ratio));
-    } catch {}
+    saveMapSetting("ratio", ratio);
   }
   function reset() {
     save(null);
@@ -342,7 +358,7 @@ export function createShift(root, logout, refresh) {
   const fleet = get(".fleet"),
     sheet = get(".sheet"),
     dialog = get("dialog");
-  let s = fresh(),
+  let s,
     data,
     model,
     draft,
@@ -350,6 +366,7 @@ export function createShift(root, logout, refresh) {
     offline = false;
   const colorById = new Map();
   const person = () => model.people.find((p) => p.id === s.who);
+  const showCouriers = () => s.cars || s.sheet === "person";
   const current = () => model.orders.find((o) => o.id === s.selected);
   // Keep the original marker order while paging, even after zooming into a single address.
   const pageOrders = (list) =>
@@ -590,7 +607,7 @@ export function createShift(root, logout, refresh) {
       ) +
       "<div>" +
       b("layers", ic("layers", 23), "", "Слой карты") +
-      b("cars", ic("people", 22), "", "Курьеры на карте", press(s.cars)) +
+      b("cars", ic("people", 22), "", "Курьеры на карте", press(showCouriers())) +
       "</div>";
     get(".zoom").innerHTML =
       b("plus", ic("plus"), "", "Приблизить") +
@@ -598,7 +615,7 @@ export function createShift(root, logout, refresh) {
     overview();
     drawPeople();
     drawSheet(list);
-    const drivers = s.cars
+    const drivers = showCouriers()
       ? model.people.filter(
           (q) =>
             q.car &&
@@ -758,7 +775,7 @@ export function createShift(root, logout, refresh) {
       who: o.courierId,
     });
   }
-  function run(action, index = 0) {
+  function run(action, index = 0, fromFleet = false) {
     const [key, v] = action.split(":"),
       i = Number(v),
       p = model.people[i];
@@ -792,14 +809,15 @@ export function createShift(root, logout, refresh) {
         s.fold = !s.fold;
         break;
       case "cars":
-        s.cars = !s.cars;
+        s.cars = !showCouriers();
+        saveMapSetting("cars", s.cars);
         if (s.sheet === "person" || s.sheet === "nearby") close();
         break;
       case "home":
       case "close":
+        fit = key === "home" || s.sheet === "person";
         close();
         s.mode = "map";
-        fit = true;
         break;
       case "sort":
         s.sort = i;
@@ -813,7 +831,7 @@ export function createShift(root, logout, refresh) {
         s.mode = scope === "free" ? "map" : "fleet";
         if (scope === "free") s.sheet = "list";
         fleet.scrollTop = 0;
-        fit = true;
+        fit = scope !== "free";
         break;
       }
       case "arrival":
@@ -836,7 +854,6 @@ export function createShift(root, logout, refresh) {
         } else {
           s.mode = "map";
           s.sheet = "person";
-          s.cars = true;
           fit = true;
           scroll = i;
         }
@@ -853,7 +870,6 @@ export function createShift(root, logout, refresh) {
         const open = s.sheet === "list";
         close();
         if (!open) s.sheet = "list";
-        fit = true;
         break;
       }
       case "nearby":
@@ -868,12 +884,11 @@ export function createShift(root, logout, refresh) {
           model.orders.find((o) => o.id === ids[index]),
           ids,
         );
-        fit = true;
         break;
       }
       case "order":
         select(model.orders.find((o) => o.id === i));
-        fit = true;
+        fit = fromFleet;
         break;
       case "next":
       case "prev": {
@@ -883,7 +898,6 @@ export function createShift(root, logout, refresh) {
           list[(list.indexOf(current()) + (key === "next" ? 1 : -1) + list.length) % list.length],
           s.cluster,
         );
-        fit = true;
         break;
       }
       case "toggle":
@@ -899,10 +913,12 @@ export function createShift(root, logout, refresh) {
       case "applyFilter":
         close();
         Object.assign(s, draft, { scope: "all" });
+        saveMapSetting("filter", s.mask === activeMask && !s.query ? null : draft);
         fit = true;
         break;
       case "layer":
         s.layer = i;
+        saveMapSetting("layer", i);
         break;
       case "applyPeriod": {
         const at = cutoff(data.start, get(".panel input").value);
@@ -922,7 +938,7 @@ export function createShift(root, logout, refresh) {
     }
     if (dialog.open) dialog.close();
     if (key === "since" || key === "applyPeriod") rebuild();
-    if (fit) sheet.scrollTop = 0;
+    if (fit || ["list", "close", "scope", "order", "cluster", "next", "prev"].includes(key)) sheet.scrollTop = 0;
     draw(fit);
     if (scroll != null) {
       const card = get('[data-person="' + scroll + '"]');
@@ -962,7 +978,7 @@ export function createShift(root, logout, refresh) {
       return;
     }
     const target = e.target.closest("[data-do]");
-    if (target) run(target.dataset.do, Number(target.dataset.index || 0));
+    if (target) run(target.dataset.do, Number(target.dataset.index || 0), fleet.contains(target));
   };
   return {
     update(snapshot) {

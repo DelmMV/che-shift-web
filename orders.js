@@ -14,6 +14,15 @@ const formatTime = new Intl.DateTimeFormat("ru", {
   minute: "2-digit",
 });
 export const time = (ms) => (ms ? formatTime.format(ms) : "—");
+export function markerTime(minutes) {
+  if (!Number.isFinite(minutes)) return "";
+  const sign = minutes < 0 ? "−" : "";
+  const total = Math.abs(minutes);
+  const hours = Math.floor(total / 60);
+  const rest = total % 60;
+  if (!hours) return sign + rest + "м";
+  return sign + hours + "ч" + (rest ? " " + rest + "м" : "");
+}
 export const esc = (text) =>
   String(text)
     .replaceAll("&", "&amp;")
