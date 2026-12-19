@@ -1,4 +1,4 @@
-import { cafe, borders, esc, stages, isActive } from "./orders.js?v=52ac6cb713ac7828";
+import { cafe, borders, esc, stages, isActive } from "./orders.js?v=1da41dc8231c76e3";
 
 export const layers = [
   ["Обычная", "none"],
@@ -9,10 +9,33 @@ export const layers = [
   ["Ночная", "invert(1) hue-rotate(170deg) saturate(1.35) contrast(.74)"],
 ];
 
+const statusColor = (order) => borders[order.s] ?? "#b5bbc5";
+
+function stackDepth(count) {
+  const edges = Math.max(0, count - 1);
+  // Keep at least one pixel of color and one of separation for every order.
+  return Math.max(2 * edges, Math.min(5 * edges, 36));
+}
+
+function stackStyle(group, index) {
+  const depth = stackDepth(group.length);
+  const step = depth / (group.length - 1);
+  const layers = [];
+  // The next order in the carousel is directly below the current one.
+  for (let i = 1; i < group.length; i++) {
+    const color = statusColor(group[(index + i) % group.length]);
+    const inset = Math.min(3 * i, Math.round(9 * i / (group.length - 1)));
+    const separator = Math.round(step * (i - 1)) + inset + 1;
+    const edge = Math.round(step * i) + inset;
+    layers.push(`0 ${separator}px 0 -${inset}px #20232a`, `0 ${edge}px 0 -${inset}px ${color}`);
+  }
+  return `;--depth:${depth}px;--layers:${layers.join(",")}`;
+}
+
 function pin(group, selected, trip, index = 0) {
   const order = group[index];
   const stack = group.length > 1;
-  const color = order.left < 0 ? "#ff8b93" : (borders[order.s] ?? "#b5bbc5");
+  const color = !stack && order.left < 0 ? "#ff8b93" : statusColor(order);
   const sequence = trip?.findIndex((o) => o.id === order.id);
   const number = sequence >= 0 && trip.length > 1 ? '<span class="stop">' + (sequence + 1) + "</span>" : "";
   const [street, ...house] = order.short.split(", ");
@@ -43,6 +66,7 @@ function pin(group, selected, trip, index = 0) {
     color +
     ";--who:" +
     color +
+    (stack ? stackStyle(group, index) : "") +
     '" aria-label="' +
     title +
     '" data-do="' +
@@ -253,12 +277,11 @@ export function createCity(el, close) {
       500,
     );
     // Reserve room for order pins and the restaurant before placing names.
-    const occupied = groups.map((g) => ({
-      x: g.xy.x,
-      y: g.xy.y - (g.small ? 0 : g.lift ? 44 : 30),
-      w: g.small ? 19 : 76,
-      h: g.small ? 19 : 31,
-    }));
+    const occupied = groups.map((g) => {
+      if (g.small && g.orders.length === 1) return { x: g.xy.x, y: g.xy.y, w: 19, h: 19 };
+      const extra = stackDepth(g.orders.length) / 2;
+      return { x: g.xy.x, y: g.xy.y - (g.lift ? 44 : 30) - extra, w: 76, h: 31 + extra };
+    });
     occupied.push({ ...map.latLngToContainerPoint(cafe), w: 22, h: 22 });
     const { x: width, y: height } = map.getSize();
     const bottom = height - el.closest(".geo").querySelector(".sheet").offsetHeight;
@@ -310,7 +333,10 @@ export function createCity(el, close) {
       w = el.clientWidth;
     const sheet = el.closest(".geo").querySelector(".sheet").offsetHeight;
     const bottom = Math.min(h * 0.7, sheet + 38);
-    const top = Math.max(25, Math.min(view.paths.length ? 86 : 124, (h - bottom) * 0.49));
+    // Reserve room below the filter for the badge, pin and colored edges.
+    const top = !view.selected && view.list.length > 1
+      ? Math.max(25, Math.min(134 + stackDepth(view.list.length), (h - bottom) * 0.78))
+      : Math.max(25, Math.min(view.paths.length ? 86 : 124, (h - bottom) * 0.49));
     const side = Math.min(88, w * 0.24);
     map.fitBounds(L.latLngBounds(points), {
       animate: false,

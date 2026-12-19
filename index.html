@@ -14,10 +14,10 @@
     <meta name="theme-color" content="#1e2025" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#fcfbf3" media="(prefers-color-scheme: light)" />
     <link rel="stylesheet" href="./vendor/leaflet.css" />
-    <link rel="stylesheet" href="./style.css?v=52ac6cb713ac7828" />
-    <link rel="stylesheet" href="./shift.css?v=52ac6cb713ac7828" />
+    <link rel="stylesheet" href="./style.css?v=1da41dc8231c76e3" />
+    <link rel="stylesheet" href="./shift.css?v=1da41dc8231c76e3" />
     <script src="./vendor/leaflet.js" defer></script>
-    <script type="module" src="./app.js?v=52ac6cb713ac7828"></script>
+    <script type="module" src="./app.js?v=1da41dc8231c76e3"></script>
   </head>
   <body>
     <main id="welcome">
@@ -25,7 +25,7 @@
         <img src="./che.png" width="48" height="48" alt="CHE" />
         <div><strong>Чабрец</strong><small>Тихорецкий пр-т, 43</small></div>
       </header>
-      <form hidden id="login">
+      <form hidden id="login" aria-label="Вход">
         <svg
           class="route"
           viewBox="0 0 336 100"
@@ -50,7 +50,6 @@
           <path d="M304 56c-3-4-15-17-15-26a15 15 0 0 1 30 0c0 9-12 22-15 26Z" fill="currentColor" />
           <circle cx="304" cy="30" r="5" class="cutout" />
         </svg>
-        <h1>Вход в смену</h1>
         <label for="user">Логин</label>
         <input
           id="user"

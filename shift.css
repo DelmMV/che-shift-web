@@ -953,13 +953,17 @@
 #che-returns .pin.cluster {
   width: 146px;
   padding: 6px 8px;
-  box-shadow:
-    0 3px 0 -1px #343943,
-    0 4px 0 -1px var(--t),
-    0 6px 10px #13192155;
+  bottom: var(--depth);
+  transform: translate(-50%, -4px);
+  box-shadow: var(--layers), 0 5px 10px #13192155;
 }
 #che-returns .pin.cluster:after {
-  display: none;
+  inset: 100% 0 auto;
+  width: auto;
+  height: calc(var(--depth) + 2px);
+  background: transparent;
+  border: none;
+  transform: none;
 }
 #che-returns .pin.cluster .stack {
   position: absolute;
@@ -974,7 +978,7 @@
   font-weight: 700;
 }
 #che-returns .marker.lift .pin {
-  bottom: 0;
+  bottom: var(--depth, 0px);
   transform: translate(-50%, -20px);
 }
 #che-returns .marker .courierPin {

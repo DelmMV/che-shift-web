@@ -73,18 +73,19 @@ label {
   border-radius: 11px;
 }
 .route {
-  width: 100%;
-  margin: clamp(24px, 6vh, 60px) 0 0;
+  display: block;
+  width: min(94%, 336px);
+  margin: clamp(24px, 8svh, 76px) auto 24px;
   color: var(--red);
 }
 .cutout {
   fill: var(--bg);
 }
-h1 {
-  font-size: 32px;
-  line-height: 1.15;
-  letter-spacing: -1px;
-  margin: 24px 0 12px;
+@media (max-height: 600px) {
+  .route {
+    width: min(84%, 245px);
+    margin-block: 22px 18px;
+  }
 }
 button,
 input {
