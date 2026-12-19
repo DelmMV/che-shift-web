@@ -7,7 +7,6 @@ const art = {
   car: "M3 18v-6l3-7h12l3 7v6H3z M3 12h18 M6 18v2m12-2v2M6.5 15h1m9 0h1",
   plus: "M4 12h16M12 4v16",
   minus: "M4 12h16",
-  fit: "M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6M9 12h6m-3-3v6",
   down: "M6 9l6 6 6-6",
   up: "M6 15l6-6 6 6",
   right: "M9 5l7 7-7 7",

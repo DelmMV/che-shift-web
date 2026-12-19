@@ -76,16 +76,6 @@
     </main>
     <main id="che-returns" hidden aria-label="Смена CHE">
       <div class="shell">
-        <header class="bar">
-          <button type="button" data-do="home" aria-label="Показать ресторан на карте">
-            <img src="./che.png" alt="CHE" />
-          </button>
-          <div class="sp">
-            <div class="row"><strong>Чабрец</strong><span class="stamp">PWA</span></div>
-            <div class="small">Тихорецкий пр-т, 43</div>
-          </div>
-          <button class="updated" data-do="account" aria-label="Обновление данных и выход"></button>
-        </header>
         <div id="warning" role="status" hidden></div>
         <section class="overview" aria-label="Возвращение курьеров"></section>
         <div class="layout" data-mode="map">
@@ -100,6 +90,7 @@
                   <circle cx="12" cy="12" r="8" stroke="#fff" stroke-width="1.6" />
                   <path d="M12 11v5M12 8v.1" stroke="#fff" stroke-width="2.2" stroke-linecap="round" />
                 </svg>
+                <span class="mapSource">© OpenStreetMap</span>
               </button>
               <div class="tileError" role="status" hidden>
                 Карта недоступна. <button data-do="reload">Повторить</button>

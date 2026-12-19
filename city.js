@@ -135,6 +135,9 @@ export function createCity(el, close) {
     maxZoom: 19,
     updateWhenIdle: true,
   });
+  const source = el.parentNode.querySelector(".mapSource");
+  source.hidden = false;
+  const intro = setTimeout(() => { source.hidden = true; }, 5000);
   const error = el.parentNode.querySelector(".tileError");
   tiles.on("tileerror", () => {
     error.hidden = false;
@@ -358,6 +361,7 @@ export function createCity(el, close) {
       tiles.redraw();
     },
     destroy() {
+      clearTimeout(intro);
       clearInterval(cycle);
       stacks = [];
       observer.disconnect();

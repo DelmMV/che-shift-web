@@ -71,9 +71,7 @@ const eta = (p) =>
         : "В кафе";
 const count = (n) => n + " " + word(n);
 const msg = (text) => '<div class="empty">' + text + "</div>";
-const sheetEdge =
-  '<div class="sheetEdge"><span class="grip"></span>' +
-  '<a class="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a></div>';
+const sheetEdge = '<div class="sheetEdge"><span class="grip"></span></div>';
 const fresh = () => ({
   mode: "map",
   scope: "all",
@@ -343,7 +341,7 @@ export function createShift(root, logout, refresh) {
         "account",
         "<span>" + ic("clock", 14) + forecast + "</span>",
         "step",
-        "Ближайший возврат · " + forecast + ". Как рассчитано время",
+        "Ближайший возврат · " + forecast + ". Сведения о смене, обновление и выход",
       ) +
       "</div>" +
       (s.fold ? "" : '<div class="ruler"><div class="axis"></div></div>');
@@ -351,12 +349,6 @@ export function createShift(root, logout, refresh) {
       drawAxis(get(".axis"), people, s, now);
       get(".ruler").scrollLeft = scroll;
     }
-    get(".updated").innerHTML =
-      '<b class="headerTime">' +
-      time(now) +
-      ' МСК</b><span class="small">' +
-      (stale ? "Нет связи" : "Обновлено " + time(Math.min(data.cheUpdatedAt, data.telegramUpdatedAt))) +
-      "</span>";
     const warning = get("#warning");
     warning.hidden = !stale;
     warning.innerHTML = stale ? "Данные устарели · " + b("refresh", "Обновить") : "";
@@ -522,7 +514,7 @@ export function createShift(root, logout, refresh) {
       .map((k, i) =>
         b(
           k,
-          ic(i ? "people" : "map", 23) + (i ? "Курьеры" : "Карта"),
+          ic(i ? "people" : "map", 19) + (i ? "Курьеры" : "Карта"),
           "",
           "",
           s.mode === k ? 'aria-current="page"' : "",
@@ -543,8 +535,7 @@ export function createShift(root, logout, refresh) {
       "</div>";
     get(".zoom").innerHTML =
       b("plus", ic("plus"), "", "Приблизить") +
-      b("minus", ic("minus"), "", "Отдалить") +
-      b("fit", ic("fit"), "", "Все точки");
+      b("minus", ic("minus"), "", "Отдалить");
     overview();
     drawPeople();
     drawSheet(list);
@@ -645,7 +636,7 @@ export function createShift(root, logout, refresh) {
               press(i === s.layer),
             ),
           )
-          .join("") + msg("Стили карты OpenStreetMap");
+          .join("");
     } else if (kind === "period") {
       html =
         msg("По времени взятия заказа · МСК") +
@@ -745,7 +736,6 @@ export function createShift(root, logout, refresh) {
         if (s.sheet === "person" || s.sheet === "nearby") close();
         break;
       case "home":
-      case "fit":
       case "close":
         close();
         s.mode = "map";
@@ -943,7 +933,7 @@ export function createShift(root, logout, refresh) {
       resize.disconnect();
       city.destroy();
       root.onclick = null;
-      for (const field of [".fleet", ".overview", ".sheet", ".nav", "dialog", ".updated"])
+      for (const field of [".fleet", ".overview", ".sheet", ".nav", "dialog"])
         get(field).replaceChildren();
     },
   };
