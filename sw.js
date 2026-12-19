@@ -1,15 +1,15 @@
 // Cache only the public shell. Never persist shift data, authentication or map tiles.
 const prefix = "che-shell-" + self.registration.scope + "-";
-const version = prefix + "fa7ae85014675a9b";
+const version = prefix + "52ac6cb713ac7828";
 const shell = [
   "./",
-  "./app.js",
-  "./icons.js",
-  "./shift.js",
-  "./orders.js",
-  "./city.js",
-  "./style.css",
-  "./shift.css",
+  "./app.js?v=52ac6cb713ac7828",
+  "./icons.js?v=52ac6cb713ac7828",
+  "./shift.js?v=52ac6cb713ac7828",
+  "./orders.js?v=52ac6cb713ac7828",
+  "./city.js?v=52ac6cb713ac7828",
+  "./style.css?v=52ac6cb713ac7828",
+  "./shift.css?v=52ac6cb713ac7828",
   "./vendor/leaflet.js",
   "./vendor/leaflet.css",
   "./che.png",
@@ -18,7 +18,9 @@ const shell = [
   "./icon-512.png",
 ].map((path) => new URL(path, self.registration.scope).href);
 self.addEventListener("install", (e) =>
-  e.waitUntil(caches.open(version).then((cache) => cache.addAll(shell))),
+  e.waitUntil(caches.open(version)
+    .then((cache) => cache.addAll(shell.map(url => new Request(url, { cache: "reload" }))))
+    .then(() => self.skipWaiting())),
 );
 self.addEventListener("activate", (e) =>
   e.waitUntil(
@@ -33,12 +35,12 @@ self.addEventListener("activate", (e) =>
 );
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
+  url.hash = "";
   if (
     e.request.method !== "GET" ||
     url.origin !== self.location.origin ||
-    !shell.includes(url.href) ||
-    url.search
+    !shell.includes(url.href)
   )
     return;
-  e.respondWith(fetch(e.request).catch(async () => (await caches.open(version)).match(e.request)));
+  e.respondWith(fetch(e.request, {cache: "no-cache"}).catch(async () => (await caches.open(version)).match(url.href)));
 });

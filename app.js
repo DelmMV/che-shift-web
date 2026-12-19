@@ -1,4 +1,4 @@
-import { createShift } from "./shift.js";
+import { createShift } from "./shift.js?v=52ac6cb713ac7828";
 const byId = (id) => document.getElementById(id);
 const form = byId("login"),
   pass = byId("pass"),
@@ -7,14 +7,34 @@ const form = byId("login"),
 const welcome = byId("welcome"),
   root = byId("che-returns"),
   message = byId("message");
-// GitHub Pages runs on a separate site. Keep its session in memory so Safari
-// does not need third-party cookies. Local previews keep using HttpOnly cookies.
+// Pages and the API are separate sites. Safari can block third-party cookies.
+// Only Pages keeps a revocable device key. Local previews use HttpOnly cookies.
 const api = document.querySelector('meta[name="che-api"]')?.content;
 const inviteKey = "che-shift-web:invite";
+const deviceKey = "che-shift-web:device:" + api;
+const validKey = (value) => typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);
 let session = "", invite = "";
 if (api) {
   invite = new URLSearchParams(location.hash.slice(1)).get("join") || "";
-  try { invite ||= localStorage.getItem(inviteKey) || ""; } catch {}
+  try {
+    invite ||= localStorage.getItem(inviteKey) || "";
+    const saved = localStorage.getItem(deviceKey);
+    if (validKey(saved)) session = saved;
+  } catch {}
+  window.addEventListener("storage", (event) => {
+    if (loggingOut || (event.key !== deviceKey && event.key !== null)) return;
+    session = validKey(event.newValue) ? event.newValue : "";
+    clear();
+    form.reset();
+    form.hidden = true;
+    refresh();
+  });
+}
+function forgetDevice() {
+  if (!api) return;
+  try {
+    if (localStorage.getItem(deviceKey) === session) localStorage.removeItem(deviceKey);
+  } catch {}
 }
 function call(path, options = {}) {
   if (!api) return fetch(path, options);
@@ -44,6 +64,7 @@ function clear() {
 }
 async function logout() {
   loggingOut = true;
+  forgetDevice();
   clear();
   try {
     if (!(await call("/api/logout", { method: "POST" })).ok) throw Error();
@@ -69,13 +90,14 @@ async function refresh() {
   try {
     if (api && !session) {
       clear();
-      form.hidden = !/^[A-Za-z0-9_-]{43}$/.test(invite);
+      form.hidden = !validKey(invite);
       if (form.hidden) message.textContent = "Для входа откройте ссылку вашей команды.";
       return;
     }
     const response = await call("/api/shift", { cache: "no-store", signal: controller.signal });
     if (request !== controller) return;
     if (response.status === 401) {
+      forgetDevice();
       session = "";
       clear();
       form.hidden = false;
@@ -119,8 +141,13 @@ form.onsubmit = async (event) => {
     });
     if (response.ok) {
       if (api) {
-        session = (await response.json()).session;
-        try { localStorage.setItem(inviteKey, invite); } catch {}
+        const key = (await response.json()).session;
+        if (!validKey(key)) throw Error("Invalid device key");
+        session = key;
+        try {
+          localStorage.setItem(deviceKey, session);
+          localStorage.setItem(inviteKey, invite);
+        } catch {}
       }
       pass.type = "password";
       show.textContent = "Показать";
@@ -153,4 +180,4 @@ window.addEventListener("pageshow", refresh);
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && view) refresh();
 });
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch(() => {});
