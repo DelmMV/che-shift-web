@@ -1,6 +1,6 @@
 // Cache only the public shell. Never persist shift data, authentication or map tiles.
 const prefix = "che-shell-" + self.registration.scope + "-";
-const version = prefix + "71f58451a5fd7510";
+const version = prefix + "7ad305b677380cb2";
 const shell = [
   "./",
   "./app.js",

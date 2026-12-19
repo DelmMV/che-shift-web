@@ -21,7 +21,12 @@ function call(path, options = {}) {
   const headers = new Headers(options.headers);
   if (session) headers.set("Authorization", "Bearer " + session);
   if (path === "/api/login") headers.set("X-Che-Invite", invite);
-  return fetch(api + path, { ...options, headers, credentials: "omit", redirect: "error", cache: "no-store" });
+  const controller = options.signal ? null : new AbortController();
+  const timer = controller && setTimeout(() => controller.abort(), 12000);
+  return fetch(api + path, {
+    ...options, headers, credentials: "omit", redirect: "error", cache: "no-store",
+    signal: options.signal ?? controller.signal,
+  }).finally(() => clearTimeout(timer));
 }
 let view,
   timer,
@@ -132,7 +137,9 @@ form.onsubmit = async (event) => {
           ? "Неверный логин или пароль."
           : "Войти не удалось. Попробуйте ещё раз.";
   } catch {
-    message.textContent = "Нет связи с сервером.";
+    message.textContent = api
+      ? "Сервер смены не отвечает. Попробуйте другую сеть или вход без VPN."
+      : "Нет связи с сервером.";
   } finally {
     submit.disabled = false;
   }
