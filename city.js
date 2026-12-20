@@ -1,4 +1,4 @@
-import { cafe, borders, delivery, esc, markerTime, stages, isActive } from "./orders.js?v=ef9144a304f351c7";
+import { cafe, borders, delivery, esc, markerTime, stages, isActive } from "./orders.js?v=8488daff4a672294";
 
 export const layers = [
   ["Обычная", "none"],
@@ -175,6 +175,51 @@ function groupCouriers(map, drivers, active) {
   return groups;
 }
 
+// Measure the real labels in one layout pass, including the current font,
+// compact padding and timer. Reuse the measurements while panning and zooming.
+function measurePins(el, orders, view) {
+  const host = document.createElement("div");
+  host.className = "marker";
+  host.style.cssText = "position:absolute;visibility:hidden;pointer-events:none";
+  host.innerHTML = orders.map((o) => pin([o], view)).join("") + pin(orders.slice(0, 2), { people: [] });
+  el.append(host);
+  const sizes = Array.from(host.children, (button) => {
+    const body = button.getBoundingClientRect();
+    const badges = Array.from(button.querySelectorAll(".assigned,.stop,.stack"), (badge) => {
+      const rect = badge.getBoundingClientRect();
+      return {
+        x: rect.left + rect.width / 2 - body.left - body.width / 2,
+        width: rect.width,
+        height: body.top - rect.top,
+      };
+    });
+    return { width: body.width, height: body.height, badges };
+  });
+  host.remove();
+  const stack = sizes.pop();
+  // The courier initials use the same pill as the stack count on the opposite side.
+  const [count] = stack.badges;
+  const assignedStack = { ...stack, badges: [count, { ...count, x: -count.x }] };
+  return { stack, assignedStack, single: new Map(orders.map((order, i) => [order, sizes[i]])) };
+}
+
+function coversText(a, b) {
+  // Labels are bottom-centred. Let the padding and rounded corners touch.
+  const dx = (a.width + b.width) / 2 - Math.abs(a.x - b.x);
+  const dy = Math.min(a.y, b.y) - Math.max(a.y - a.height, b.y - b.height);
+  return dx > 9 && dy > 6 && dx * dy > 180;
+}
+
+export function pinsOverlap(a, b) {
+  if (coversText(a, b)) return true;
+  // Only the protruding badge can cover the timer above it, not the whole top edge.
+  const lower = a.y - a.height > b.y - b.height ? a : b;
+  const upper = lower === a ? b : a;
+  return lower.badges?.some((badge) =>
+    coversText({ ...badge, x: lower.x + badge.x, y: lower.y - lower.height }, upper),
+  ) ?? false;
+}
+
 export function createCity(el, close) {
   const L = window.L;
   const map = L.map(el, {
@@ -209,7 +254,7 @@ export function createCity(el, close) {
     manualView = false,
     points = [cafe],
     lastSize = "";
-  let stacks = [];
+  let stacks = [], pinSizes;
   const hover = matchMedia("(hover:hover)");
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const cycle = setInterval(() => {
@@ -258,33 +303,43 @@ export function createCity(el, close) {
     const groups = [];
     // A selection from courier history can fall outside the active map filters.
     const orders = selected && !list.includes(selected) ? [...list, selected] : list;
-    const sorted = [...orders].sort((a, b) => (a.left ?? Infinity) - (b.left ?? Infinity) || a.s - b.s);
-    // Place route stops first so nearby orders can join a stack without displacing a stop.
+    const sorted = orders.filter((o) => o.point).sort(
+      (a, b) => (a.left ?? Infinity) - (b.left ?? Infinity) || a.s - b.s || a.id - b.id,
+    );
+    // Keep the anchor independent of the currently displayed card in a rotating stack.
     const courierView = route && !selected;
-    const markers = courierView || view.cluster ? new Set([...focusOrders, ...sorted]) : sorted;
+    const priority = view.cluster ? sorted.filter((o) => view.cluster.includes(o)) : focusOrders;
+    const markers = priority ? [...new Set([...priority, ...sorted])].filter((o) => o.point) : sorted;
+    if (markers.length > 1) pinSizes ??= measurePins(el, markers, view);
     for (const o of markers) {
-      if (!o.point) continue;
       const xy = map.latLngToContainerPoint(o.point);
-      const overlaps = (g) => Math.abs(g.xy.x - xy.x) < 153 && Math.abs(g.xy.y - xy.y) < 64;
-      const group = courierView
-        ? groups.filter(overlaps).sort((a, b) => xy.distanceTo(a.xy) - xy.distanceTo(b.xy))[0]
-        : groups.find(overlaps);
+      // Match the upward offset when a courier is standing at the door.
+      const lift = couriers.some((c) => Math.abs(c.xy.x - xy.x) < 88 && Math.abs(c.xy.y - xy.y) < 12);
+      const box = { ...pinSizes?.single.get(o), x: xy.x, y: xy.y - (lift ? 20 : 6) };
+      let group;
+      for (const candidate of groups) {
+        if (!pinsOverlap(candidate.box, box)) continue;
+        if (!group || xy.distanceTo(candidate.xy) < xy.distanceTo(group.xy)) group = candidate;
+      }
       if (group && courierView && focusOrders.includes(o) && xy.distanceTo(group.xy) > 34) {
         // Labels extend upwards. Compact the lower stop so its label cannot cover the one above.
         if (group.xy.y > xy.y) group.small = true;
-        groups.push({ xy, orders: [o], small: group.xy.y <= xy.y });
-      } else if (group) group.orders.push(o);
-      else groups.push({ xy, orders: [o] });
+        groups.push({ xy, box, lift, orders: [o], small: group.xy.y <= xy.y });
+      } else if (group) {
+        group.orders.push(o);
+        const assigned = group.orders.some((order) => assignedCourier(order, view.people));
+        group.box = {
+          ...(assigned ? pinSizes.assignedStack : pinSizes.stack),
+          x: group.xy.x,
+          y: group.xy.y - (group.lift ? 20 : 4),
+          height: pinSizes.stack.height + stackDepth(group.orders.length),
+        };
+      } else groups.push({ xy, box, lift, orders: [o] });
     }
     for (const group of groups) {
       const selectedIndex = group.orders.indexOf(selected);
       const o = selectedIndex >= 0 ? selected : group.orders[0];
       const picked = focusOrders?.includes(o);
-      if (selectedIndex >= 0) group.xy = map.latLngToContainerPoint(o.point);
-      // Leave space for a courier at the door without moving the courier marker.
-      group.lift =
-        !group.small &&
-        couriers.some((c) => Math.abs(c.xy.x - group.xy.x) < 88 && Math.abs(c.xy.y - group.xy.y) < 12);
       if (group.small) {
         const index = route.leg.indexOf(o) + 1;
         const courier = assignedCourier(o, view.people);
@@ -411,6 +466,7 @@ export function createCity(el, close) {
       const size = el.clientWidth + "x" + el.clientHeight;
       el.parentNode.style.setProperty("--sheet-height", sheet.offsetHeight + "px");
       if (lastSize !== size) {
+        pinSizes = null;
         map.invalidateSize({ pan: manualView, debounceMoveend: true });
         lastSize = size;
         needsFit ||= !manualView;
@@ -430,6 +486,7 @@ export function createCity(el, close) {
   });
   return {
     render(model, refit) {
+      pinSizes = null;
       const hasRoads = !!view?.paths.length;
       const focusOrders = model.selected ? [model.selected] : model.cluster ?? model.route?.leg.filter(isActive);
       view = { ...model, focusOrders };

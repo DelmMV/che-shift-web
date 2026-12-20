@@ -1,6 +1,6 @@
-import { createShift } from "./shift.js?v=ef9144a304f351c7";
-import { createTour } from "./tour.js?v=ef9144a304f351c7";
-import { setupInstallHelp } from "./install.js?v=ef9144a304f351c7";
+import { createShift } from "./shift.js?v=8488daff4a672294";
+import { createTour } from "./tour.js?v=8488daff4a672294";
+import { setupInstallHelp } from "./install.js?v=8488daff4a672294";
 const byId = (id) => document.getElementById(id);
 const form = byId("login"),
   pass = byId("pass"),
