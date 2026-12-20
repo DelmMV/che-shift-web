@@ -1,5 +1,5 @@
-import { ic } from "./icons.js?v=f0cde4c4244df9f4";
-import { createCity, layers } from "./city.js?v=f0cde4c4244df9f4";
+import { ic } from "./icons.js?v=7ece1be3fdab0565";
+import { createCity, layers } from "./city.js?v=7ece1be3fdab0565";
 import {
   activeMask,
   cafe,
@@ -19,7 +19,7 @@ import {
   time,
   visible,
   word,
-} from "./orders.js?v=f0cde4c4244df9f4";
+} from "./orders.js?v=7ece1be3fdab0565";
 
 const palette = [
   ["#006c54", "#83e4c4"],
@@ -87,8 +87,8 @@ function mapSettings() {
     query: typeof filter?.query === "string" ? filter.query : "",
   };
 }
-const fresh = () => ({
-  ...mapSettings(),
+const fresh = (demo) => ({
+  ...(demo ? { layer: matchMedia("(prefers-color-scheme:dark)").matches ? 4 : 1, cars: true, mask: activeMask, query: "" } : mapSettings()),
   mode: "map",
   scope: "all",
   since: 0,
@@ -368,7 +368,7 @@ function setupSplitter(layout) {
   return { resize, destroy: () => controller.abort() };
 }
 
-export function createShift(root, logout, refresh) {
+export function createShift(root, logout, refresh, { demoCity, onTour } = {}) {
   const get = (selector) => root.querySelector(selector);
   const fleet = get(".fleet"),
     sheet = get(".sheet"),
@@ -390,8 +390,10 @@ export function createShift(root, logout, refresh) {
       ? s.cluster.map((id) => model.orders.find((o) => o.id === id && isActive(o))).filter(Boolean)
       : list;
   const close = () => Object.assign(s, { sheet: "", who: null, selected: 0, cluster: [], nearby: [] });
-  const splitter = setupSplitter(get(".layout"));
-  const city = createCity(get("#city"), () => {
+  // A tutorial has its own synthetic map, fixed clock and transient controls.
+  const splitter = demoCity ? null : setupSplitter(get(".layout"));
+  const saveSetting = demoCity ? () => {} : saveMapSetting;
+  const city = demoCity ? demoCity(get(".demo-city")) : createCity(get("#city"), () => {
     if (s.sheet) run("close");
   });
   const resetFilter = () => Object.assign(s, { query: "", scope: "all", mask: activeMask });
@@ -441,7 +443,7 @@ export function createShift(root, logout, refresh) {
       drawAxis(get(".axis"), people, s, now);
       get(".ruler").scrollLeft = scroll;
     }
-    const warning = get("#warning");
+    const warning = get(demoCity ? ".warning" : "#warning");
     warning.hidden = !stale;
     warning.innerHTML = stale ? "Данные устарели · " + b("refresh", "Обновить") : "";
   }
@@ -599,7 +601,7 @@ export function createShift(root, logout, refresh) {
     sheet.scrollTop = old;
   }
   function draw(refit = false) {
-    const focused = document.activeElement?.dataset.do;
+    const focused = root.contains(document.activeElement) && document.activeElement.dataset.do;
     const list = visible(model.orders, s),
       p = person(),
       selected = current();
@@ -761,11 +763,13 @@ export function createShift(root, logout, refresh) {
         msg(
           "Положение курьера и возврат в кафе рассчитаны по времени взятия и сдачи заказов. Учитываем расстояние, время суток и паузы на вручение. Фактический маршрут может отличаться.",
         ) +
+        b("tour", "Как пользоваться", "option") +
         b("refresh", "Обновить данные", "option") +
         b("logout", "Выйти на этом устройстве", "option late");
     }
     dialog.innerHTML =
-      '<div class="panel"><div class="row"><span id="modalTitle" class="title sp">' +
+      '<div class="panel"><div class="row"><span id="' + (demoCity ? "demo-title" : "modalTitle") + '" class="title sp">' +
+      (demoCity ? "Демо · " : "") +
       title +
       "</span>" +
       b("cancel", ic("close"), "icon", "Закрыть") +
@@ -809,6 +813,9 @@ export function createShift(root, logout, refresh) {
         return modal(key);
       case "cancel":
         return dialog.close();
+      case "tour":
+        dialog.close();
+        return onTour?.();
       case "logout":
         dialog.close();
         return logout();
@@ -829,7 +836,7 @@ export function createShift(root, logout, refresh) {
         break;
       case "cars":
         s.cars = !showCouriers();
-        saveMapSetting("cars", s.cars);
+        saveSetting("cars", s.cars);
         if (s.sheet === "person" || s.sheet === "nearby") close();
         break;
       case "home":
@@ -940,12 +947,12 @@ export function createShift(root, logout, refresh) {
       case "applyFilter":
         close();
         Object.assign(s, draft, { scope: "all" });
-        saveMapSetting("filter", s.mask === activeMask && !s.query ? null : draft);
+        saveSetting("filter", s.mask === activeMask && !s.query ? null : draft);
         fit = true;
         break;
       case "layer":
         s.layer = i;
-        saveMapSetting("layer", i);
+        saveSetting("layer", i);
         break;
       case "applyPeriod": {
         const at = cutoff(data.start, get(".panel input").value);
@@ -974,7 +981,7 @@ export function createShift(root, logout, refresh) {
     }
   }
   function rebuild() {
-    const now = data.asOf + Math.max(0, Date.now() - received);
+    const now = demoCity ? data.asOf : data.asOf + Math.max(0, Date.now() - received);
     model = buildModel({ ...data, stale: data.stale || offline }, s.since, now);
     for (const p of model.people) {
       if (!colorById.has(p.id)) colorById.set(p.id, palette[colorById.size % palette.length]);
@@ -992,7 +999,7 @@ export function createShift(root, logout, refresh) {
     if (s.selected) s.who = current().courierId;
   }
   const resize = new ResizeObserver(() => {
-    splitter.resize();
+    splitter?.resize();
     const axis = get(".axis");
     if (axis && model) drawAxis(axis, model.people, s, model.now);
   });
@@ -1007,9 +1014,9 @@ export function createShift(root, logout, refresh) {
   };
   return {
     update(snapshot) {
-      const first = !data || data.start !== snapshot.start;
+      const first = !!demoCity || !data || data.start !== snapshot.start;
       if (first) {
-        s = fresh();
+        s = fresh(demoCity);
         colorById.clear();
         dialog.close();
       }
@@ -1033,7 +1040,7 @@ export function createShift(root, logout, refresh) {
     destroy() {
       dialog.close();
       resize.disconnect();
-      splitter.destroy();
+      splitter?.destroy();
       city.destroy();
       root.onclick = null;
       for (const field of [".fleet", ".overview", ".sheet", ".nav", "dialog"])

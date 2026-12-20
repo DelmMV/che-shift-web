@@ -1,4 +1,5 @@
-import { createShift } from "./shift.js?v=f0cde4c4244df9f4";
+import { createShift } from "./shift.js?v=7ece1be3fdab0565";
+import { createTour } from "./tour.js?v=7ece1be3fdab0565";
 const byId = (id) => document.getElementById(id);
 const form = byId("login"),
   pass = byId("pass"),
@@ -46,6 +47,7 @@ function call(path, options = {}) {
     signal: options.signal ?? controller.signal,
   }).finally(() => clearTimeout(timer));
 }
+const tour = createTour(byId("tour"));
 let view,
   timer,
   request,
@@ -53,6 +55,7 @@ let view,
 function clear() {
   clearTimeout(timer);
   request?.abort();
+  tour.close();
   view?.destroy();
   view = null;
   root.hidden = true;
@@ -102,8 +105,10 @@ async function refresh() {
     if (controller.signal.aborted) return;
     form.hidden = welcome.hidden = true;
     root.hidden = false;
-    view ??= createShift(root, logout, refresh);
+    const first = !view;
+    view ??= createShift(byId("live"), logout, refresh, { onTour: tour.start });
     view.update(snapshot);
+    if (first) tour.firstVisit();
   } catch (error) {
     if (controller !== request) return;
     if (view) view.failed();

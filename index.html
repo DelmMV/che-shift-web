@@ -14,10 +14,11 @@
     <meta name="theme-color" content="#1e2025" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#fcfbf3" media="(prefers-color-scheme: light)" />
     <link rel="stylesheet" href="./vendor/leaflet.css" />
-    <link rel="stylesheet" href="./style.css?v=f0cde4c4244df9f4" />
-    <link rel="stylesheet" href="./shift.css?v=f0cde4c4244df9f4" />
+    <link rel="stylesheet" href="./style.css?v=7ece1be3fdab0565" />
+    <link rel="stylesheet" href="./shift.css?v=7ece1be3fdab0565" />
+    <link rel="stylesheet" href="./tour.css?v=7ece1be3fdab0565" />
     <script src="./vendor/leaflet.js" defer></script>
-    <script type="module" src="./app.js?v=f0cde4c4244df9f4"></script>
+    <script type="module" src="./app.js?v=7ece1be3fdab0565"></script>
   </head>
   <body>
     <main id="welcome">
@@ -74,48 +75,88 @@
       <button id="retry" hidden>Повторить</button>
     </main>
     <main id="che-returns" hidden aria-label="Смена CHE">
-      <div class="shell">
-        <div id="warning" role="status" hidden></div>
-        <section class="overview" aria-label="Возвращение курьеров"></section>
-        <div class="layout" data-mode="map">
-          <section class="screen geo" id="order-map" aria-label="Карта заказов">
-            <div class="map">
-              <div id="city" aria-label="Карта Санкт-Петербурга"></div>
-              <div class="tools"></div>
-              <div class="zoom"></div>
-              <button type="button" class="mapInfo" data-do="sources" aria-label="О карте и маршрутах">
-                <svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <circle cx="12" cy="12" r="11.5" fill="#17191e" stroke="#fff" />
-                  <circle cx="12" cy="12" r="8" stroke="#fff" stroke-width="1.6" />
-                  <path d="M12 11v5M12 8v.1" stroke="#fff" stroke-width="2.2" stroke-linecap="round" />
-                </svg>
-                <span class="mapSource">© OpenStreetMap</span>
-              </button>
-              <div class="tileError" role="status" hidden>
-                Карта недоступна. <button data-do="reload">Повторить</button>
+      <div id="live">
+        <div class="shell">
+          <div id="warning" role="status" hidden></div>
+          <section class="overview" aria-label="Возвращение курьеров"></section>
+          <div class="layout" data-mode="map">
+            <section class="screen geo" id="order-map" aria-label="Карта заказов">
+              <div class="map">
+                <div id="city" aria-label="Карта Санкт-Петербурга"></div>
+                <div class="tools"></div>
+                <div class="zoom"></div>
+                <button type="button" class="mapInfo" data-do="sources" aria-label="О карте и маршрутах">
+                  <svg width="23" height="23" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <circle cx="12" cy="12" r="11.5" fill="#17191e" stroke="#fff" />
+                    <circle cx="12" cy="12" r="8" stroke="#fff" stroke-width="1.6" />
+                    <path d="M12 11v5M12 8v.1" stroke="#fff" stroke-width="2.2" stroke-linecap="round" />
+                  </svg>
+                  <span class="mapSource">© OpenStreetMap</span>
+                </button>
+                <div class="tileError" role="status" hidden>
+                  Карта недоступна. <button data-do="reload">Повторить</button>
+                </div>
               </div>
+              <section class="sheet" aria-label="Заказы"></section>
+            </section>
+            <div
+              class="splitter"
+              role="separator"
+              tabindex="0"
+              aria-orientation="vertical"
+              aria-controls="order-map"
+              aria-label="Ширина карты"
+              title="Потяните или используйте стрелки. Двойной щелчок или Enter вернёт исходную ширину."
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none"
+                stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m5 5-3 3 3 3m6-6 3 3-3 3" />
+              </svg>
             </div>
-            <section class="sheet" aria-label="Заказы"></section>
-          </section>
-          <div
-            class="splitter"
-            role="separator"
-            tabindex="0"
-            aria-orientation="vertical"
-            aria-controls="order-map"
-            aria-label="Ширина карты"
-            title="Потяните или используйте стрелки. Двойной щелчок или Enter вернёт исходную ширину."
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none"
-              stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-              <path d="m5 5-3 3 3 3m6-6 3 3-3 3" />
-            </svg>
+            <section class="screen fleet" aria-label="Курьеры смены"></section>
           </div>
-          <section class="screen fleet" aria-label="Курьеры смены"></section>
+          <nav class="nav" aria-label="Разделы"></nav>
         </div>
-        <nav class="nav" aria-label="Разделы"></nav>
+        <dialog aria-labelledby="modalTitle"></dialog>
       </div>
-      <dialog aria-labelledby="modalTitle"></dialog>
+      <dialog id="tour" aria-labelledby="tour-title" aria-describedby="tour-hint">
+        <div id="practice">
+          <div class="shell">
+            <div class="warning" hidden></div>
+            <section class="overview"></section>
+            <div class="layout" data-mode="map">
+              <section class="screen geo">
+                <div class="map">
+                  <div class="demo-city"></div>
+                  <div class="tools"></div>
+                  <div class="zoom"></div>
+                </div>
+                <section class="sheet"></section>
+              </section>
+              <div class="splitter"></div>
+              <section class="screen fleet"></section>
+            </div>
+            <nav class="nav"></nav>
+          </div>
+          <dialog aria-labelledby="demo-title"></dialog>
+        </div>
+        <div class="spotlight" aria-hidden="true"></div>
+        <div class="tour-targets"></div>
+        <section class="tour-note">
+          <div class="tour-top">
+            <span class="tour-demo">Демо</span>
+            <div class="tour-track" aria-hidden="true"></div>
+            <span class="tour-count"></span>
+            <button type="button" class="tour-skip">Пропустить</button>
+          </div>
+          <h1 id="tour-title" tabindex="-1" autofocus></h1>
+          <div id="tour-hint"></div>
+          <div class="tour-actions">
+            <button type="button" class="tour-back" aria-label="Назад"></button>
+            <button type="button" class="tour-next"></button>
+          </div>
+        </section>
+      </dialog>
     </main>
   </body>
 </html>

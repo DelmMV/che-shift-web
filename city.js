@@ -1,4 +1,4 @@
-import { cafe, borders, delivery, esc, markerTime, stages, isActive } from "./orders.js?v=f0cde4c4244df9f4";
+import { cafe, borders, delivery, esc, markerTime, stages, isActive } from "./orders.js?v=7ece1be3fdab0565";
 
 export const layers = [
   ["Обычная", "none"],
@@ -48,7 +48,7 @@ function orderAction(group) {
   return group.length > 1 ? "cluster:" + group.map((o) => o.id).join(",") : "order:" + group[0].id;
 }
 
-function pin(group, view, index = 0) {
+export function pin(group, view, index = 0) {
   const order = group[index];
   const trip = view.route?.leg;
   const courier = assignedCourier(order, view.people);
@@ -120,7 +120,7 @@ export function courierPaint(id) {
   };
 }
 
-function courierMarker(p, showName, muted) {
+export function courierMarker(p, showName, muted) {
   const { fill, ink } = courierPaint(p.id);
   const symbol = Number.isFinite(p.bearing)
     ? '<path transform="rotate(' + p.bearing + ' 14 14)" d="M14 6.7 20.1 19.6 14 16.9 7.9 19.6Z"/>'
