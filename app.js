@@ -1,6 +1,9 @@
-import { createShift } from "./shift.js?v=9ea6ce89d0212256";
+import { createShift } from "./shift.js?v=79b5d0456a16e16c";
 const byId = (id) => document.getElementById(id);
 const form = byId("login"),
+  teamLink = byId("team-link"),
+  link = byId("invite"),
+  paste = byId("paste"),
   pass = byId("pass"),
   show = byId("show"),
   retry = byId("retry");
@@ -15,7 +18,7 @@ const deviceKey = "che-shift-web:device:" + api;
 const validKey = (value) => typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);
 let session = "", invite = "";
 if (api) {
-  invite = new URLSearchParams(location.hash.slice(1)).get("join") || "";
+  invite = parseInvite(location.href);
   try {
     invite ||= localStorage.getItem(inviteKey) || "";
     const saved = localStorage.getItem(deviceKey);
@@ -30,6 +33,37 @@ if (api) {
     refresh();
   });
 }
+function parseInvite(value) {
+  try {
+    const url = new URL(value.trim());
+    if (url.origin !== location.origin || url.pathname !== new URL("./", location.href).pathname) return "";
+    const key = new URLSearchParams(url.hash.slice(1)).get("join");
+    return validKey(key) ? key : "";
+  } catch {
+    return "";
+  }
+}
+function showLogin() {
+  teamLink.hidden = !api || validKey(invite);
+  link.disabled = teamLink.hidden;
+  link.required = !teamLink.hidden;
+  paste.hidden = !navigator.clipboard?.readText;
+  form.hidden = false;
+}
+paste.onclick = async () => {
+  try {
+    const value = await navigator.clipboard.readText();
+    if (parseInvite(value)) {
+      link.value = value.trim();
+      message.textContent = "";
+      return;
+    }
+    message.textContent = "Скопируйте полную ссылку команды, включая часть после #join=.";
+  } catch {
+    message.textContent = "Нажмите и удерживайте поле ссылки, затем выберите «Вставить».";
+  }
+  link.focus();
+};
 function forgetDevice() {
   if (!api) return;
   try {
@@ -74,7 +108,7 @@ async function logout() {
     }
     loggingOut = false;
     form.reset();
-    form.hidden = false;
+    showLogin();
   } catch {
     retry.hidden = false;
     message.textContent = "Выход не подтверждён. Повторите при восстановлении связи.";
@@ -90,8 +124,7 @@ async function refresh() {
   try {
     if (api && !session) {
       clear();
-      form.hidden = !validKey(invite);
-      if (form.hidden) message.textContent = "Для входа откройте ссылку вашей команды.";
+      showLogin();
       return;
     }
     const response = await call("/api/shift", { cache: "no-store", signal: controller.signal });
@@ -100,7 +133,7 @@ async function refresh() {
       forgetDevice();
       session = "";
       clear();
-      form.hidden = false;
+      showLogin();
       return;
     }
     if (!response.ok) throw Error();
@@ -130,6 +163,14 @@ show.onclick = () => {
 };
 form.onsubmit = async (event) => {
   event.preventDefault();
+  if (api && !teamLink.hidden) {
+    invite = parseInvite(link.value);
+    if (!invite) {
+      message.textContent = "Вставьте полную ссылку команды, включая часть после #join=.";
+      link.focus();
+      return;
+    }
+  }
   const submit = form.querySelector(".submit");
   submit.disabled = true;
   message.textContent = "Проверяем вход…";
@@ -152,14 +193,22 @@ form.onsubmit = async (event) => {
       pass.type = "password";
       show.textContent = "Показать";
       pass.value = "";
+      link.value = "";
       form.hidden = true;
       return await refresh();
+    }
+    if (response.status === 403 && api) {
+      invite = "";
+      try { localStorage.removeItem(inviteKey); } catch {}
+      showLogin();
+      link.value = "";
+      link.focus();
     }
     message.textContent =
       response.status === 429
         ? "Слишком много попыток. Попробуйте через минуту."
         : response.status === 403 && api
-          ? "Ссылка недействительна. Откройте свежую ссылку команды."
+          ? "Ссылка недействительна. Вставьте новую ссылку команды."
         : response.status === 401
           ? "Неверный логин или пароль."
           : "Войти не удалось. Попробуйте ещё раз.";
