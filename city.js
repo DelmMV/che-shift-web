@@ -1,4 +1,4 @@
-import { cafe, borders, delivery, esc, markerTime, stages, isActive } from "./orders.js?v=e48b034035bc9907";
+import { cafe, borders, delivery, esc, markerTime, stages, isActive } from "./orders.js?v=f0cde4c4244df9f4";
 
 export const layers = [
   ["Обычная", "none"],
@@ -221,7 +221,8 @@ export function createCity(el, close) {
     )
       return;
     for (const stack of stacks) {
-      if (stack.cycleCount === 1 || stack.orders[stack.index] === view.selected) continue;
+      if (stack.cycleCount === 1 || stack.orders[stack.index] === view.selected ||
+          view.cluster?.includes(stack.orders[stack.index])) continue;
       const button = stack.element.querySelector("button");
       if (button.matches(":focus, :active") || (hover.matches && button.matches(":hover"))) continue;
       stack.index = (stack.index + 1) % stack.cycleCount;
@@ -260,7 +261,7 @@ export function createCity(el, close) {
     const sorted = [...orders].sort((a, b) => (a.left ?? Infinity) - (b.left ?? Infinity) || a.s - b.s);
     // Place route stops first so nearby orders can join a stack without displacing a stop.
     const courierView = route && !selected;
-    const markers = courierView ? new Set([...focusOrders, ...sorted]) : sorted;
+    const markers = courierView || view.cluster ? new Set([...focusOrders, ...sorted]) : sorted;
     for (const o of markers) {
       if (!o.point) continue;
       const xy = map.latLngToContainerPoint(o.point);
@@ -430,7 +431,7 @@ export function createCity(el, close) {
   return {
     render(model, refit) {
       const hasRoads = !!view?.paths.length;
-      const focusOrders = model.selected ? [model.selected] : model.route?.leg.filter(isActive);
+      const focusOrders = model.selected ? [model.selected] : model.cluster ?? model.route?.leg.filter(isActive);
       view = { ...model, focusOrders };
       const fitOrders = focusOrders ?? model.list;
       const fitDrivers = model.route ? model.drivers.filter((p) => p === model.route) : model.drivers;

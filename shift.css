@@ -508,6 +508,32 @@
 #che-returns .order .small {
   display: block;
 }
+#che-returns .order .clusterMeta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  white-space: nowrap;
+}
+#che-returns .clusterCourier {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#che-returns .clusterTime {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+#che-returns .clusterTime b {
+  font-size: 15px;
+}
+#che-returns .backToCluster {
+  min-height: 44px;
+  color: var(--red);
+  gap: 2px;
+  padding-right: 5px;
+  font-size: 13px;
+}
 #che-returns .summary .small {
   margin-top: 3px;
 }

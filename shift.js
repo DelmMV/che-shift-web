@@ -1,5 +1,5 @@
-import { ic } from "./icons.js?v=e48b034035bc9907";
-import { createCity, layers } from "./city.js?v=e48b034035bc9907";
+import { ic } from "./icons.js?v=f0cde4c4244df9f4";
+import { createCity, layers } from "./city.js?v=f0cde4c4244df9f4";
 import {
   activeMask,
   cafe,
@@ -12,13 +12,14 @@ import {
   cutoff,
   esc,
   groups,
+  markerTime,
   minute,
   plural,
   stages,
   time,
   visible,
   word,
-} from "./orders.js?v=e48b034035bc9907";
+} from "./orders.js?v=f0cde4c4244df9f4";
 
 const palette = [
   ["#006c54", "#83e4c4"],
@@ -49,7 +50,7 @@ function badge(o, history = false) {
   return '<span class="badge" style="--t:var(--' + colors[o.s] + ')">' + label + "</span>";
 }
 const timer = (o) =>
-  o.left == null ? "" : o.left < 0 ? "Просрочен на " + -o.left + " мин" : "Осталось " + o.left + " мин";
+  o.left == null ? "" : (o.left < 0 ? "Просрочен на " : "Осталось ") + markerTime(Math.abs(o.left));
 const eta = (p) =>
   p.stale
     ? "Нет связи"
@@ -166,6 +167,20 @@ function row(o, people, history = false) {
       "</span>" +
       ic("right", 13),
     "order",
+  );
+}
+function clusterRow(o, people) {
+  const who = people.find((p) => p.id === o.courierId);
+  return b(
+    "clusterOrder:" + o.id,
+    '<span class="sp"><strong>' + esc(o.address) + '</strong><span class="clusterMeta small">' +
+      badge(o) + '<span>№ ' + o.id + '</span>' +
+      (who ? '<span class="clusterCourier">' + esc(who.name) + '</span>' : "") +
+      '</span></span><span class="clusterTime">' +
+      (o.left == null ? "" : '<b class="' + (o.left < 0 ? "late" : "remaining") + '">' + markerTime(o.left) + '</b>') +
+      '<span class="small">×' + (o.factor ?? "?") + '</span></span>' + ic("right", 14),
+    "order clusterOrder",
+    [o.address, stages[o.s], "№ " + o.id, who?.name, timer(o), "×" + (o.factor ?? "?")].filter(Boolean).join(", "),
   );
 }
 function courier(p, state, people) {
@@ -368,7 +383,8 @@ export function createShift(root, logout, refresh) {
   const person = () => model.people.find((p) => p.id === s.who);
   const showCouriers = () => s.cars || s.sheet === "person";
   const current = () => model.orders.find((o) => o.id === s.selected);
-  // Keep the original marker order while paging, even after zooming into a single address.
+  let clusterScroll = 0;
+  // Keep the tapped group stable while the map zooms or the snapshot refreshes.
   const pageOrders = (list) =>
     s.cluster.length
       ? s.cluster.map((id) => model.orders.find((o) => o.id === id && isActive(o))).filter(Boolean)
@@ -501,16 +517,21 @@ export function createShift(root, logout, refresh) {
           ),
         )
         .join("");
+    } else if (s.sheet === "cluster") {
+      const orders = pageOrders(list);
+      head = '<span class="title sp">Заказы в группе · ' + orders.length + "</span>";
+      body = orders.map((o) => clusterRow(o, people)).join("");
     } else if (s.sheet === "order" && order) {
       const o = order,
         pages = pageOrders(list),
         idx = pages.findIndex((v) => v.id === o.id);
       head =
+        (s.cluster.length ? b("backToCluster", ic("left", 18) + "К списку", "backToCluster") : "") +
         badge(o) +
         '<span class="small sp">№ ' +
         o.id +
         "</span>" +
-        (pages.length > 1 && idx >= 0
+        (!s.cluster.length && pages.length > 1 && idx >= 0
           ? b("prev", ic("left", 17), "icon", "Предыдущий заказ") +
             '<span class="small">' +
             (idx + 1) +
@@ -624,6 +645,7 @@ export function createShift(root, logout, refresh) {
     city.render(
       {
         list,
+        cluster: s.sheet === "cluster" ? pageOrders(list) : null,
         people: model.people,
         drivers,
         route,
@@ -877,12 +899,20 @@ export function createShift(root, logout, refresh) {
         break;
       case "cluster": {
         const ids = v.split(",").map(Number);
-        select(
-          model.orders.find((o) => o.id === ids[index]),
-          ids,
-        );
+        close();
+        s.mode = "map";
+        s.sheet = "cluster";
+        s.cluster = ids.slice(index).concat(ids.slice(0, index));
+        clusterScroll = 0;
         break;
       }
+      case "clusterOrder":
+        clusterScroll = sheet.scrollTop;
+        select(pageOrders([]).find((o) => o.id === i), s.cluster);
+        break;
+      case "backToCluster":
+        Object.assign(s, { sheet: "cluster", selected: 0, who: null });
+        break;
       case "order":
         select(model.orders.find((o) => o.id === i));
         fit = fromFleet;
@@ -935,8 +965,9 @@ export function createShift(root, logout, refresh) {
     }
     if (dialog.open) dialog.close();
     if (key === "since" || key === "applyPeriod") rebuild();
-    if (fit || ["list", "close", "scope", "order", "cluster", "next", "prev"].includes(key)) sheet.scrollTop = 0;
+    if (fit || ["list", "close", "scope", "order", "cluster", "clusterOrder", "next", "prev"].includes(key)) sheet.scrollTop = 0;
     draw(fit);
+    if (key === "backToCluster") sheet.scrollTop = clusterScroll;
     if (scroll != null) {
       const card = get('[data-person="' + scroll + '"]');
       if (card && fleet.clientHeight) fleet.scrollTop = card.offsetTop - get(".summary").offsetHeight;
@@ -954,11 +985,8 @@ export function createShift(root, logout, refresh) {
     if (s.cluster.length) {
       const remaining = pageOrders([]);
       if (!remaining.length) close();
-      else if (!current() || !isActive(current()))
-        select(
-          remaining[0],
-          remaining.map((o) => o.id),
-        );
+      else if (s.sheet === "order" && (!current() || !isActive(current())))
+        Object.assign(s, { sheet: "cluster", selected: 0, who: null });
     }
     if (s.selected && (!current() || (!s.fromHistory && !isActive(current())))) close();
     if (s.selected) s.who = current().courierId;
