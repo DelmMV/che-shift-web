@@ -1,5 +1,6 @@
-import { createShift } from "./shift.js?v=7ece1be3fdab0565";
-import { createTour } from "./tour.js?v=7ece1be3fdab0565";
+import { createShift } from "./shift.js?v=ef9144a304f351c7";
+import { createTour } from "./tour.js?v=ef9144a304f351c7";
+import { setupInstallHelp } from "./install.js?v=ef9144a304f351c7";
 const byId = (id) => document.getElementById(id);
 const form = byId("login"),
   pass = byId("pass"),
@@ -48,6 +49,7 @@ function call(path, options = {}) {
   }).finally(() => clearTimeout(timer));
 }
 const tour = createTour(byId("tour"));
+const onInstall = setupInstallHelp(byId("install"), byId("install-help"));
 let view,
   timer,
   request,
@@ -106,7 +108,7 @@ async function refresh() {
     form.hidden = welcome.hidden = true;
     root.hidden = false;
     const first = !view;
-    view ??= createShift(byId("live"), logout, refresh, { onTour: tour.start });
+    view ??= createShift(byId("live"), logout, refresh, { onTour: tour.start, onInstall });
     view.update(snapshot);
     if (first) tour.firstVisit();
   } catch (error) {

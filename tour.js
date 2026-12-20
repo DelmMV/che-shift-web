@@ -1,7 +1,7 @@
-import { ic } from "./icons.js?v=7ece1be3fdab0565";
-import { borders, stages } from "./orders.js?v=7ece1be3fdab0565";
-import { createShift } from "./shift.js?v=7ece1be3fdab0565";
-import { demoCity, demoShift } from "./tour-map.js?v=7ece1be3fdab0565";
+import { ic } from "./icons.js?v=ef9144a304f351c7";
+import { borders, stages } from "./orders.js?v=ef9144a304f351c7";
+import { createShift } from "./shift.js?v=ef9144a304f351c7";
+import { demoCity, demoShift } from "./tour-map.js?v=ef9144a304f351c7";
 
 const seenKey = "che-shift-web:tour-v1";
 const legend =

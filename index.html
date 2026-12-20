@@ -14,19 +14,17 @@
     <meta name="theme-color" content="#1e2025" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#fcfbf3" media="(prefers-color-scheme: light)" />
     <link rel="stylesheet" href="./vendor/leaflet.css" />
-    <link rel="stylesheet" href="./style.css?v=7ece1be3fdab0565" />
-    <link rel="stylesheet" href="./shift.css?v=7ece1be3fdab0565" />
-    <link rel="stylesheet" href="./tour.css?v=7ece1be3fdab0565" />
+    <link rel="stylesheet" href="./style.css?v=ef9144a304f351c7" />
+    <link rel="stylesheet" href="./shift.css?v=ef9144a304f351c7" />
+    <link rel="stylesheet" href="./tour.css?v=ef9144a304f351c7" />
     <script src="./vendor/leaflet.js" defer></script>
-    <script type="module" src="./app.js?v=7ece1be3fdab0565"></script>
+    <script type="module" src="./app.js?v=ef9144a304f351c7"></script>
   </head>
   <body>
     <main id="welcome">
       <header>
         <img src="./che.png" width="48" height="48" alt="CHE" />
         <div><strong>Чабрец</strong><small>Тихорецкий пр-т, 43</small></div>
-      </header>
-      <form hidden id="login" aria-label="Вход">
         <svg
           class="route"
           viewBox="0 0 336 100"
@@ -51,6 +49,19 @@
           <path d="M304 56c-3-4-15-17-15-26a15 15 0 0 1 30 0c0 9-12 22-15 26Z" fill="currentColor" />
           <circle cx="304" cy="30" r="5" class="cutout" />
         </svg>
+      </header>
+      <form hidden id="login" aria-label="Вход" aria-describedby="estimate">
+        <aside id="estimate">
+          <strong>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 11 21 3l-8 18-2-8z" />
+            </svg>
+            Карта без GPS
+          </strong>
+          <p>Положение курьера, маршрут, время доставки и возврата в кафе — прогноз по отметкам о заказах. Текущие пробки не учитываем.</p>
+          <p>Статус «В кафе» тоже расчётный. Курьер ещё может быть в пути.</p>
+        </aside>
         <label for="user">Логин</label>
         <input
           id="user"
@@ -73,7 +84,29 @@
       </form>
       <p id="message" role="status">Проверяем вход…</p>
       <button id="retry" hidden>Повторить</button>
+      <button id="install-help" type="button" aria-haspopup="dialog" hidden>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="5" y="2" width="14" height="20" rx="3" />
+          <path d="M10 18.5h4M12 6v8m-3-3 3 3 3-3" />
+        </svg>
+        Как установить на телефон
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m9 5 7 7-7 7" />
+        </svg>
+      </button>
     </main>
+    <dialog id="install" aria-labelledby="install-title">
+      <div>
+        <h2 id="install-title">Установка на телефон</h2>
+        <button type="button" aria-label="Закрыть">×</button>
+      </div>
+      <select aria-label="Телефон и браузер"></select>
+      <ol aria-live="polite"></ol>
+      <p id="install-tip"></p>
+      <p>Откройте <b>CHE</b> с главного экрана. При необходимости войдите снова.</p>
+    </dialog>
     <main id="che-returns" hidden aria-label="Смена CHE">
       <div id="live">
         <div class="shell">

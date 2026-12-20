@@ -1,5 +1,5 @@
-import { cafe, minute, roadKey } from "./orders.js?v=7ece1be3fdab0565";
-import { pin, courierMarker, courierPaint, layers } from "./city.js?v=7ece1be3fdab0565";
+import { cafe, minute, roadKey } from "./orders.js?v=ef9144a304f351c7";
+import { pin, courierMarker, courierPaint, layers } from "./city.js?v=ef9144a304f351c7";
 
 // Fixed example only. No tiles, geocoding or routing requests for these orders.
 export function demoShift() {

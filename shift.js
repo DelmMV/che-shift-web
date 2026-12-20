@@ -1,5 +1,5 @@
-import { ic } from "./icons.js?v=7ece1be3fdab0565";
-import { createCity, layers } from "./city.js?v=7ece1be3fdab0565";
+import { ic } from "./icons.js?v=ef9144a304f351c7";
+import { createCity, layers } from "./city.js?v=ef9144a304f351c7";
 import {
   activeMask,
   cafe,
@@ -19,7 +19,7 @@ import {
   time,
   visible,
   word,
-} from "./orders.js?v=7ece1be3fdab0565";
+} from "./orders.js?v=ef9144a304f351c7";
 
 const palette = [
   ["#006c54", "#83e4c4"],
@@ -368,7 +368,7 @@ function setupSplitter(layout) {
   return { resize, destroy: () => controller.abort() };
 }
 
-export function createShift(root, logout, refresh, { demoCity, onTour } = {}) {
+export function createShift(root, logout, refresh, { demoCity, onTour, onInstall } = {}) {
   const get = (selector) => root.querySelector(selector);
   const fleet = get(".fleet"),
     sheet = get(".sheet"),
@@ -764,6 +764,7 @@ export function createShift(root, logout, refresh, { demoCity, onTour } = {}) {
           "Положение курьера и возврат в кафе рассчитаны по времени взятия и сдачи заказов. Учитываем расстояние, время суток и паузы на вручение. Фактический маршрут может отличаться.",
         ) +
         b("tour", "Как пользоваться", "option") +
+        (onInstall ? b("install", "Как установить на телефон", "option") : "") +
         b("refresh", "Обновить данные", "option") +
         b("logout", "Выйти на этом устройстве", "option late");
     }
@@ -816,6 +817,8 @@ export function createShift(root, logout, refresh, { demoCity, onTour } = {}) {
       case "tour":
         dialog.close();
         return onTour?.();
+      case "install":
+        return onInstall?.();
       case "logout":
         dialog.close();
         return logout();

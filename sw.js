@@ -1,18 +1,19 @@
 // Cache only the public shell. Never persist shift data, authentication or map tiles.
 const prefix = "che-shell-" + self.registration.scope + "-";
-const version = prefix + "7ece1be3fdab0565";
+const version = prefix + "ef9144a304f351c7";
 const shell = [
   "./",
-  "./app.js?v=7ece1be3fdab0565",
-  "./icons.js?v=7ece1be3fdab0565",
-  "./shift.js?v=7ece1be3fdab0565",
-  "./orders.js?v=7ece1be3fdab0565",
-  "./city.js?v=7ece1be3fdab0565",
-  "./style.css?v=7ece1be3fdab0565",
-  "./shift.css?v=7ece1be3fdab0565",
-  "./tour.js?v=7ece1be3fdab0565",
-  "./tour-map.js?v=7ece1be3fdab0565",
-  "./tour.css?v=7ece1be3fdab0565",
+  "./app.js?v=ef9144a304f351c7",
+  "./install.js?v=ef9144a304f351c7",
+  "./icons.js?v=ef9144a304f351c7",
+  "./shift.js?v=ef9144a304f351c7",
+  "./orders.js?v=ef9144a304f351c7",
+  "./city.js?v=ef9144a304f351c7",
+  "./style.css?v=ef9144a304f351c7",
+  "./shift.css?v=ef9144a304f351c7",
+  "./tour.js?v=ef9144a304f351c7",
+  "./tour-map.js?v=ef9144a304f351c7",
+  "./tour.css?v=ef9144a304f351c7",
   "./vendor/leaflet.js",
   "./vendor/leaflet.css",
   "./che.png",
