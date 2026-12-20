@@ -122,19 +122,10 @@ button:disabled {
 .field {
   position: relative;
 }
-#team-link small {
-  margin-top: 6px;
-  font-size: 14px;
-}
-#invite {
-  -webkit-text-security: disc;
-}
-#pass,
-#invite:has(+ #paste:not([hidden])) {
+#pass {
   padding-right: 105px;
 }
-#show,
-#paste {
+#show {
   position: absolute;
   right: 5px;
   top: 5px;

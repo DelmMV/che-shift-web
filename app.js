@@ -1,9 +1,6 @@
-import { createShift } from "./shift.js?v=79b5d0456a16e16c";
+import { createShift } from "./shift.js?v=e48b034035bc9907";
 const byId = (id) => document.getElementById(id);
 const form = byId("login"),
-  teamLink = byId("team-link"),
-  link = byId("invite"),
-  paste = byId("paste"),
   pass = byId("pass"),
   show = byId("show"),
   retry = byId("retry");
@@ -13,14 +10,13 @@ const welcome = byId("welcome"),
 // Pages and the API are separate sites. Safari can block third-party cookies.
 // Only Pages keeps a revocable device key. Local previews use HttpOnly cookies.
 const api = document.querySelector('meta[name="che-api"]')?.content;
-const inviteKey = "che-shift-web:invite";
 const deviceKey = "che-shift-web:device:" + api;
 const validKey = (value) => typeof value === "string" && /^[A-Za-z0-9_-]{43}$/.test(value);
-let session = "", invite = "";
+let session = "";
 if (api) {
-  invite = parseInvite(location.href);
+  if (location.hash.startsWith("#join=")) history.replaceState(null, "", location.pathname + location.search);
   try {
-    invite ||= localStorage.getItem(inviteKey) || "";
+    localStorage.removeItem("che-shift-web:invite");
     const saved = localStorage.getItem(deviceKey);
     if (validKey(saved)) session = saved;
   } catch {}
@@ -33,37 +29,6 @@ if (api) {
     refresh();
   });
 }
-function parseInvite(value) {
-  try {
-    const url = new URL(value.trim());
-    if (url.origin !== location.origin || url.pathname !== new URL("./", location.href).pathname) return "";
-    const key = new URLSearchParams(url.hash.slice(1)).get("join");
-    return validKey(key) ? key : "";
-  } catch {
-    return "";
-  }
-}
-function showLogin() {
-  teamLink.hidden = !api || validKey(invite);
-  link.disabled = teamLink.hidden;
-  link.required = !teamLink.hidden;
-  paste.hidden = !navigator.clipboard?.readText;
-  form.hidden = false;
-}
-paste.onclick = async () => {
-  try {
-    const value = await navigator.clipboard.readText();
-    if (parseInvite(value)) {
-      link.value = value.trim();
-      message.textContent = "";
-      return;
-    }
-    message.textContent = "Скопируйте полную ссылку команды, включая часть после #join=.";
-  } catch {
-    message.textContent = "Нажмите и удерживайте поле ссылки, затем выберите «Вставить».";
-  }
-  link.focus();
-};
 function forgetDevice() {
   if (!api) return;
   try {
@@ -74,7 +39,6 @@ function call(path, options = {}) {
   if (!api) return fetch(path, options);
   const headers = new Headers(options.headers);
   if (session) headers.set("Authorization", "Bearer " + session);
-  if (path === "/api/login") headers.set("X-Che-Invite", invite);
   const controller = options.signal ? null : new AbortController();
   const timer = controller && setTimeout(() => controller.abort(), 12000);
   return fetch(api + path, {
@@ -103,12 +67,9 @@ async function logout() {
   try {
     if (!(await call("/api/logout", { method: "POST" })).ok) throw Error();
     session = "";
-    if (api) {
-      try { localStorage.removeItem(inviteKey); } catch {}
-    }
     loggingOut = false;
     form.reset();
-    showLogin();
+    form.hidden = false;
   } catch {
     retry.hidden = false;
     message.textContent = "Выход не подтверждён. Повторите при восстановлении связи.";
@@ -124,7 +85,7 @@ async function refresh() {
   try {
     if (api && !session) {
       clear();
-      showLogin();
+      form.hidden = false;
       return;
     }
     const response = await call("/api/shift", { cache: "no-store", signal: controller.signal });
@@ -133,7 +94,7 @@ async function refresh() {
       forgetDevice();
       session = "";
       clear();
-      showLogin();
+      form.hidden = false;
       return;
     }
     if (!response.ok) throw Error();
@@ -163,14 +124,6 @@ show.onclick = () => {
 };
 form.onsubmit = async (event) => {
   event.preventDefault();
-  if (api && !teamLink.hidden) {
-    invite = parseInvite(link.value);
-    if (!invite) {
-      message.textContent = "Вставьте полную ссылку команды, включая часть после #join=.";
-      link.focus();
-      return;
-    }
-  }
   const submit = form.querySelector(".submit");
   submit.disabled = true;
   message.textContent = "Проверяем вход…";
@@ -187,28 +140,17 @@ form.onsubmit = async (event) => {
         session = key;
         try {
           localStorage.setItem(deviceKey, session);
-          localStorage.setItem(inviteKey, invite);
         } catch {}
       }
       pass.type = "password";
       show.textContent = "Показать";
       pass.value = "";
-      link.value = "";
       form.hidden = true;
       return await refresh();
-    }
-    if (response.status === 403 && api) {
-      invite = "";
-      try { localStorage.removeItem(inviteKey); } catch {}
-      showLogin();
-      link.value = "";
-      link.focus();
     }
     message.textContent =
       response.status === 429
         ? "Слишком много попыток. Попробуйте через минуту."
-        : response.status === 403 && api
-          ? "Ссылка недействительна. Вставьте новую ссылку команды."
         : response.status === 401
           ? "Неверный логин или пароль."
           : "Войти не удалось. Попробуйте ещё раз.";

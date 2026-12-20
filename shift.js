@@ -1,5 +1,5 @@
-import { ic } from "./icons.js?v=79b5d0456a16e16c";
-import { createCity, layers } from "./city.js?v=79b5d0456a16e16c";
+import { ic } from "./icons.js?v=e48b034035bc9907";
+import { createCity, layers } from "./city.js?v=e48b034035bc9907";
 import {
   activeMask,
   cafe,
@@ -18,7 +18,7 @@ import {
   time,
   visible,
   word,
-} from "./orders.js?v=79b5d0456a16e16c";
+} from "./orders.js?v=e48b034035bc9907";
 
 const palette = [
   ["#006c54", "#83e4c4"],

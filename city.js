@@ -1,4 +1,4 @@
-import { cafe, borders, delivery, esc, markerTime, stages, isActive } from "./orders.js?v=79b5d0456a16e16c";
+import { cafe, borders, delivery, esc, markerTime, stages, isActive } from "./orders.js?v=e48b034035bc9907";
 
 export const layers = [
   ["Обычная", "none"],
